@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignBridge — Real-time ASL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600;700;900&family=Syne:wght@400;500;600;700;800&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#060810;--ink2:#0d1020;--ink3:#141828;--ink4:#1d2235;
+  --teal:#00e5c0;--teal-dim:rgba(0,229,192,0.08);--teal-glow:rgba(0,229,192,0.22);--teal-vivid:#00ffd5;
+  --amber:#f7c36a;--rose:#ff6b8a;--rose-dim:rgba(255,107,138,0.1);
+  --text:#dde4f5;--text2:#6a7490;--text3:#2e3450;
+  --border:rgba(255,255,255,0.055);--border2:rgba(255,255,255,0.10);
+  --panel-font:'Manrope',sans-serif;
+  --sidebar-bg:linear-gradient(180deg,#0a0e1c 0%,#0d1122 100%);
+  --card-bg:rgba(255,255,255,0.028);--card-border:rgba(255,255,255,0.07);
+  --glow-line:linear-gradient(90deg,transparent,rgba(0,229,192,0.35),transparent);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--ink);color:var(--text);font-family:var(--panel-font);overflow:hidden}
+*{scrollbar-width:thin;scrollbar-color:var(--text3) transparent}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--text3);border-radius:3px}
+ 
+/* SPLASH */
+#splash{position:fixed;inset:0;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:24px}
+.spl-logo{display:flex;align-items:baseline}
+.sl{font-family:'Syne',sans-serif;font-size:58px;font-weight:800;letter-spacing:0.04em;opacity:0;transform:translateY(32px);display:inline-block}
+.sl.t{color:var(--teal)}.sl.w{color:var(--text)}
+.spl-sub{font-size:9px;color:var(--text3);letter-spacing:.35em;text-transform:uppercase;opacity:0;font-family:'Manrope',sans-serif;font-weight:500}
+.spl-bar-wrap{width:200px;height:1px;background:var(--ink4);overflow:hidden;border-radius:1px}
+.spl-bar{height:100%;width:0;background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.spl-dots{display:flex;gap:5px;opacity:0}
+.sdot{width:4px;height:4px;border-radius:50%}
+@keyframes sdp{0%{background:var(--ink4)}100%{background:var(--teal)}}
+ 
+#app{display:flex;flex-direction:column;width:100%;height:100%;opacity:0}
+header{height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--border);background:rgba(6,8,16,.92);backdrop-filter:blur(24px);z-index:50;position:relative}
+header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:var(--glow-line);opacity:0.5}
+.hlogo{display:flex;align-items:center;gap:10px}
+.hlogo-mark{width:30px;height:30px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(0,229,192,0.08);border:1px solid rgba(0,229,192,0.18)}
+.hwm{line-height:1}
+.hname{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;letter-spacing:.04em}
+.hname .t{color:var(--teal)}
+.hsub{font-size:8px;color:var(--text3);letter-spacing:.25em;text-transform:uppercase;margin-top:2px;font-family:'Manrope',sans-serif;font-weight:500}
+.hright{display:flex;align-items:center;gap:7px}
+.ldw{position:relative}
+.lbtn{display:flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:8px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;font-weight:500;color:var(--text);transition:border-color .2s,background .2s;user-select:none}
+.lbtn:hover{border-color:var(--border2);background:rgba(255,255,255,0.07)}
+.lchev{opacity:.4;transition:transform .2s}.ldw.open .lchev{transform:rotate(180deg)}
+.ldrop{position:absolute;top:calc(100% + 6px);right:0;background:#0d1020;border:1px solid rgba(255,255,255,0.1);border-radius:12px;min-width:180px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.8),0 0 0 1px rgba(0,229,192,0.05);opacity:0;transform:translateY(-6px) scale(.97);pointer-events:none;transition:opacity .14s,transform .14s;z-index:200}
+.ldw.open .ldrop{opacity:1;transform:translateY(0) scale(1);pointer-events:all}
+.lopt{display:flex;align-items:center;gap:9px;padding:9px 14px;font-size:11px;cursor:pointer;transition:background .1s;font-family:'Manrope',sans-serif;font-weight:500}
+.lopt:hover{background:rgba(255,255,255,0.05)}.lopt.sel{color:var(--teal)}
+.ibtn{width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:8px;cursor:pointer;transition:border-color .2s,transform .35s,background .2s;color:var(--text2)}
+.ibtn:hover{border-color:var(--border2);transform:rotate(90deg);background:rgba(255,255,255,0.07)}
+ 
+/* MAIN */
+.main{display:flex;flex:1;overflow:hidden}
+ 
+/* LEFT PANEL */
+.lpanel{width:220px;flex-shrink:0;display:flex;flex-direction:column;gap:7px;padding:14px 13px 80px;overflow-y:auto;border-right:1px solid var(--border);background:var(--sidebar-bg);position:relative;transition:transform 0.72s cubic-bezier(0.22,1,0.36,1),opacity 0.72s ease}
+.rpanel{transition:transform 0.72s cubic-bezier(0.22,1,0.36,1),opacity 0.72s ease}
+.lpanel.intro-hidden{transform:translateX(-100%);opacity:0;pointer-events:none}
+.rpanel.intro-hidden{transform:translateX(100%);opacity:0;pointer-events:none}
+.lpanel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--glow-line);pointer-events:none}
+.card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:14px 13px;position:relative;overflow:hidden;backdrop-filter:blur(4px)}
+.card::after{content:'';position:absolute;inset:0;border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,0.025) 0%,transparent 60%);pointer-events:none}
+.clbl{font-family:'Syne',sans-serif;font-size:9px;color:rgba(0,229,192,0.5);letter-spacing:.28em;text-transform:uppercase;margin-bottom:10px;font-weight:600}
+.sw{position:relative}.sw::after{content:'';position:absolute;right:10px;top:50%;transform:translateY(-50%);border:3.5px solid transparent;border-top:3.5px solid var(--text3);pointer-events:none}
+select.sty{width:100%;padding:8px 28px 8px 11px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:9px;color:var(--text);font-family:'Manrope',sans-serif;font-size:11px;font-weight:500;outline:none;appearance:none;cursor:pointer;transition:border-color .2s,background .2s}
+select.sty:focus{border-color:rgba(0,229,192,0.4);background:rgba(0,229,192,0.04)}.sty option{background:#0d1020}
+ 
+/* MIC */
+.micw{display:flex;flex-direction:column;align-items:center;gap:13px;padding:14px 0}
+.mico{width:76px;height:76px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mr1,.mr2{position:absolute;inset:0;border-radius:50%;border:1px solid var(--teal);opacity:0;transform:scale(1)}
+.mbtn{width:66px;height:66px;border-radius:50%;border:1.5px solid rgba(0,229,192,0.5);background:rgba(0,229,192,0.04);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .3s,box-shadow .3s,border-color .3s;color:var(--text)}
+.mbtn:hover{background:var(--teal-dim);box-shadow:0 0 22px var(--teal-glow),0 0 0 1px rgba(0,229,192,0.2);border-color:rgba(0,229,192,0.7)}
+.mbtn.on{background:var(--teal);border-color:var(--teal);box-shadow:0 0 30px var(--teal-glow),0 0 60px rgba(0,229,192,.1);color:var(--ink)}
+.mbtn.on~.mr1{animation:pr1 2s ease-out infinite}
+.mbtn.on~.mr2{animation:pr2 2s ease-out .65s infinite}
+@keyframes pr1{0%{opacity:.45;transform:scale(1)}100%{opacity:0;transform:scale(1.55)}}
+@keyframes pr2{0%{opacity:.28;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
+.mlbl{font-family:'Syne',sans-serif;font-size:9px;color:var(--text2);letter-spacing:.22em;text-transform:uppercase;font-weight:500}
+.merr{display:none;align-items:center;gap:6px;padding:8px 11px;background:var(--rose-dim);border:1px solid rgba(255,107,138,.18);border-radius:9px;font-size:9px;color:var(--rose);width:100%;font-family:'Manrope',sans-serif}
+.merr.show{display:flex}
+.mallw{margin-left:auto;padding:3px 9px;background:rgba(255,107,138,.14);border:1px solid rgba(255,107,138,.28);border-radius:5px;color:var(--rose);font-family:'Manrope',sans-serif;font-size:9px;cursor:pointer;font-weight:600}
+ 
+/* Sliders */
+.slr{margin-bottom:14px}.slr:last-child{margin-bottom:0}
+.slh{display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-bottom:8px;font-family:'Manrope',sans-serif;font-weight:500}
+.slv{color:var(--teal);font-weight:700}
+input[type=range]{-webkit-appearance:none;width:100%;height:2px;border-radius:2px;background:rgba(255,255,255,0.08);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal-glow),0 0 0 2px rgba(0,229,192,0.15);cursor:pointer}
+ 
+/* Toggles */
+.tr{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05)}
+.tr:last-child{border-bottom:none;padding-bottom:0}.tr:first-child{padding-top:0}
+.tn{font-size:11px;color:var(--text);font-family:'Manrope',sans-serif;font-weight:500;letter-spacing:-.01em}
+.tog{width:32px;height:18px;border-radius:9px;background:rgba(255,255,255,0.08);position:relative;cursor:pointer;transition:background .28s,box-shadow .28s;flex-shrink:0;border:1px solid rgba(255,255,255,0.08)}
+.tog.on{background:var(--teal);box-shadow:0 0 10px rgba(0,229,192,.25);border-color:transparent}
+.tog::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:white;transition:transform .25s;box-shadow:0 1px 3px rgba(0,0,0,0.3)}
+.tog.on::after{transform:translateX(14px)}
+ 
+/* Status */
+.sbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:9px}
+.sdot2{width:6px;height:6px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s,box-shadow .3s}
+.sdot2.listening{background:var(--teal);box-shadow:0 0 8px var(--teal);animation:blink 1.2s ease-in-out infinite}
+.sdot2.signing{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.sdot2.error{background:var(--rose);box-shadow:0 0 8px var(--rose)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.stxt{font-size:10px;color:var(--text2);font-family:'Manrope',sans-serif;font-weight:500}
+ 
+/* CANVAS */
+.cvwrap{flex:1;position:relative;overflow:hidden}
+#cv{width:100%!important;height:100%!important;display:block}
+.cvover{position:absolute;inset:0;pointer-events:none}
+.corn{position:absolute;width:18px;height:18px;opacity:.25;pointer-events:none}
+.corn.tl{top:10px;left:10px;border-top:1px solid var(--teal);border-left:1px solid var(--teal)}
+.corn.tr{top:10px;right:10px;border-top:1px solid var(--teal);border-right:1px solid var(--teal)}
+.corn.bl{bottom:10px;left:10px;border-bottom:1px solid var(--teal);border-left:1px solid var(--teal)}
+.corn.br{bottom:10px;right:10px;border-bottom:1px solid var(--teal);border-right:1px solid var(--teal)}
+ 
+/* ─── CAMERA PiP ─────────────────────────────────── */
+#cam-pip{
+  position:absolute;
+  bottom:78px;
+  left:14px;
+  width:148px;
+  height:110px;
+  min-width:80px;
+  min-height:60px;
+  max-width:520px;
+  max-height:390px;
+  border-radius:14px;
+  overflow:hidden;
+  border:1px solid rgba(0,229,192,0.25);
+  box-shadow:0 8px 32px rgba(0,0,0,0.7),0 0 0 1px rgba(0,229,192,0.07),inset 0 1px 0 rgba(255,255,255,0.06);
+  background:#05080f;
+  z-index:35;
+  display:none;
+  transition:opacity 0.4s ease,transform 0.4s ease;
+  pointer-events:all;
+  cursor:grab;
+  user-select:none;
+}
+/* resize handle zones */
+.pip-rz{position:absolute;z-index:20}
+.pip-rz.se{bottom:0;right:0;width:20px;height:20px;cursor:se-resize}
+.pip-rz.sw{bottom:0;left:0;width:20px;height:20px;cursor:sw-resize}
+.pip-rz.ne{top:0;right:0;width:20px;height:20px;cursor:ne-resize}
+.pip-rz.nw{top:0;left:0;width:20px;height:20px;cursor:nw-resize}
+.pip-rz.n{top:0;left:20px;right:20px;height:5px;cursor:n-resize}
+.pip-rz.s{bottom:0;left:20px;right:20px;height:5px;cursor:s-resize}
+.pip-rz.e{top:20px;bottom:20px;right:0;width:5px;cursor:e-resize}
+.pip-rz.w{top:20px;bottom:20px;left:0;width:5px;cursor:w-resize}
+/* visual corner grip indicator */
+.pip-grip{
+  position:absolute;bottom:5px;right:5px;
+  pointer-events:none;opacity:0.45;
+}
+.pip-grip::before,.pip-grip::after{
+  content:'';position:absolute;background:var(--teal);border-radius:1px;
+}
+.pip-grip::before{width:9px;height:1.5px;bottom:3px;right:0}
+.pip-grip::after{width:1.5px;height:9px;bottom:0;right:3px}
+#cam-pip.show{display:block}
+#cam-pip:active{cursor:grabbing}
+#cam-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);border-radius:13px;display:block}
+#cam-canvas{position:absolute;inset:0;border-radius:13px;transform:scaleX(-1)}
+.pip-label{
+  position:absolute;top:7px;left:8px;
+  font-family:'Syne',sans-serif;font-size:8px;letter-spacing:.18em;text-transform:uppercase;
+  color:rgba(0,229,192,0.7);font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,0.8);
+  pointer-events:none;
+}
+.pip-rec{
+  position:absolute;top:8px;right:8px;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--teal);
+  box-shadow:0 0 6px var(--teal);
+  animation:blink 1.4s ease-in-out infinite;
+}
+/* Emotion badge */
+#emotion-badge{
+  position:absolute;bottom:7px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:4px;
+  padding:3px 9px;border-radius:20px;
+  background:rgba(6,8,16,0.82);border:1px solid rgba(0,229,192,0.18);
+  backdrop-filter:blur(8px);
+  font-family:'Manrope',sans-serif;font-size:9px;font-weight:700;color:var(--teal);
+  letter-spacing:.06em;white-space:nowrap;
+  transition:opacity 0.3s ease;pointer-events:none;
+}
+.emojo{font-size:10px}
+ 
+/* CAMERA TOGGLE BTN */
+#cam-toggle{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 10px;
+  background:rgba(0,229,192,0.06);
+  border:1px solid rgba(0,229,192,0.18);
+  border-radius:8px;
+  cursor:pointer;color:var(--teal);
+  font-family:'Manrope',sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:.05em;transition:background .2s,border-color .2s;
+}
+#cam-toggle:hover{background:rgba(0,229,192,0.12);border-color:rgba(0,229,192,0.35)}
+#cam-toggle.active{background:rgba(0,229,192,0.14);border-color:var(--teal);box-shadow:0 0 14px rgba(0,229,192,0.18)}
+ 
+/* Speech bubble */
+#speech-bubble{
+  position:absolute;top:18%;left:55%;max-width:280px;pointer-events:none;z-index:30;opacity:0;
+  transform:translateY(12px) scale(0.92);
+  transition:opacity 0.45s cubic-bezier(0.34,1.56,0.64,1),transform 0.45s cubic-bezier(0.34,1.56,0.64,1);
+}
+#speech-bubble.show{opacity:1;transform:translateY(0) scale(1)}
+#speech-bubble.hide{opacity:0;transform:translateY(-8px) scale(0.95);transition:opacity 0.28s ease,transform 0.28s ease}
+.bubble-inner{
+  background:rgba(13,16,32,0.88);border:1px solid rgba(0,229,192,0.28);border-radius:18px 18px 18px 6px;
+  padding:14px 18px;box-shadow:0 8px 40px rgba(0,0,0,0.6),0 0 0 1px rgba(0,229,192,0.08),inset 0 1px 0 rgba(255,255,255,0.06);
+  backdrop-filter:blur(18px);position:relative;
+}
+.bubble-inner::before{content:'';position:absolute;bottom:-10px;left:20px;width:0;height:0;border-left:10px solid transparent;border-right:6px solid transparent;border-top:11px solid rgba(0,229,192,0.28)}
+.bubble-inner::after{content:'';position:absolute;bottom:-8px;left:21px;width:0;height:0;border-left:9px solid transparent;border-right:5px solid transparent;border-top:10px solid rgba(13,16,32,0.88)}
+.bubble-text{font-family:'Manrope',sans-serif;font-size:14px;font-weight:600;color:var(--text);line-height:1.55;letter-spacing:-.01em}
+.bubble-text .hi{color:var(--teal);font-weight:800}
+.bubble-text .name{background:linear-gradient(135deg,var(--teal),#4facfe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-weight:800}
+.bubble-text .mic-hint{color:var(--teal);font-weight:700}
+.bubble-cursor{display:inline-block;width:2px;height:14px;background:var(--teal);margin-left:2px;vertical-align:middle;animation:blink-cur 0.7s step-end infinite}
+@keyframes blink-cur{0%,100%{opacity:1}50%{opacity:0}}
+ 
+/* Arrow hint */
+#mic-arrow{position:absolute;left:36px;top:50%;transform:translateY(-50%);opacity:0;transition:opacity 0.4s ease;pointer-events:none;z-index:31}
+#mic-arrow.show{opacity:1}
+.arrow-pulse{display:flex;align-items:center;gap:4px}
+.arrow-chevron{font-size:20px;color:var(--teal);animation:chevron-pulse 0.9s ease-in-out infinite;text-shadow:0 0 12px var(--teal)}
+.arrow-chevron:nth-child(2){animation-delay:0.15s;opacity:0.7}
+.arrow-chevron:nth-child(3){animation-delay:0.3s;opacity:0.4}
+@keyframes chevron-pulse{0%,100%{transform:translateX(0);opacity:1}50%{transform:translateX(-5px);opacity:0.5}}
+ 
+/* Waveform */
+.wavew{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;height:26px;opacity:0;transition:opacity .4s;pointer-events:none}
+.wavew.show{opacity:1}.wbar{width:2px;border-radius:2px;background:var(--teal);min-height:2px}
+ 
+/* Sign label */
+.slabel{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
+.slabel.show{display:flex}
+.slw{font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;color:var(--teal);letter-spacing:.1em;text-transform:uppercase;text-shadow:0 0 18px var(--teal-glow)}
+.slt{font-size:8px;color:var(--text3);letter-spacing:.2em}
+ 
+/* RIGHT PANEL */
+.rpanel{width:280px;flex-shrink:0;display:flex;flex-direction:column;border-left:1px solid var(--border);background:var(--sidebar-bg)}
+.rh{padding:13px 16px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.rt{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--text2)}
+.rclr{font-size:10px;color:var(--text3);cursor:pointer;letter-spacing:.1em;text-transform:uppercase;transition:color .2s;font-family:'Manrope',sans-serif;font-weight:600}.rclr:hover{color:var(--rose)}
+.rscrl{flex:1;overflow-y:auto;padding:12px 12px 80px;display:flex;flex-direction:column;gap:7px}
+.remp{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;opacity:.45}
+.reimp{font-size:30px}.remt{font-size:10px;text-align:center;line-height:2;color:var(--text3);font-family:'Manrope',sans-serif;font-weight:400}
+.bub{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:11px;position:relative;opacity:0;transform:translateY(10px);transition:opacity .22s,transform .22s}
+.bub.in{opacity:1;transform:translateY(0)}
+.btime{position:absolute;top:9px;right:10px;font-size:9px;color:var(--text3);font-family:'DM Mono',monospace}
+.btxt{font-size:11px;color:var(--text);line-height:1.65;margin-bottom:8px;padding-right:34px;font-family:'Manrope',sans-serif;font-weight:400}
+.btags{display:flex;flex-wrap:wrap;gap:4px}
+.btag{font-size:9px;padding:2px 8px;border-radius:100px;background:rgba(0,229,192,0.07);color:var(--teal);border:1px solid rgba(0,229,192,.12);cursor:pointer;transition:background .14s;font-family:'Manrope',sans-serif;font-weight:600}
+.btag:hover{background:rgba(0,229,192,.16)}
+.btag.fs{color:var(--amber);background:rgba(247,195,106,.07);border-color:rgba(247,195,106,.13)}
+ 
+/* CAPTION */
+.cap{position:fixed;bottom:0;left:0;right:0;height:60px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 36px;pointer-events:none;z-index:40}
+.cap::before{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(8,11,20,.98),transparent);pointer-events:none}
+.cword{position:relative;font-family:'Outfit',sans-serif;font-size:24px;font-weight:600;letter-spacing:-.01em;opacity:.22;transition:color .22s,opacity .22s,transform .22s,text-shadow .22s}
+.cword.done{opacity:.1}
+.cword.active{color:var(--teal);text-shadow:0 0 22px var(--teal-glow),0 0 44px rgba(0,229,192,.18);opacity:1;transform:scale(1.06)}
+.intcap{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--text2);opacity:.5;pointer-events:none;z-index:45;white-space:nowrap}
+</style>
+</head>
+<body>
+ 
+<div id="splash">
+  <div class="spl-logo">
+    <span class="sl t">S</span><span class="sl t">I</span><span class="sl t">G</span><span class="sl t">N</span>
+    <span class="sl w">B</span><span class="sl w">R</span><span class="sl w">I</span><span class="sl w">D</span><span class="sl w">G</span><span class="sl w">E</span>
+  </div>
+  <div class="spl-sub">Real-time ASL Translation</div>
+  <div class="spl-bar-wrap"><div class="spl-bar" id="sbar"></div></div>
+  <div class="spl-dots" id="sdots">
+    <div class="sdot" style="animation:sdp 1.2s 0s infinite ease-in-out alternate"></div>
+    <div class="sdot" style="animation:sdp 1.2s .2s infinite ease-in-out alternate"></div>
+    <div class="sdot" style="animation:sdp 1.2s .4s infinite ease-in-out alternate"></div>
+  </div>
+</div>
+ 
+<div id="app">
+  <header>
+    <div class="hlogo">
+      <div class="hlogo-mark">
+        <svg viewBox="0 0 26 26" width="26" height="26"><polygon fill="none" stroke="#00e5c0" stroke-width="1.4" points="13,2 23,7.5 23,18.5 13,24 3,18.5 3,7.5" stroke-linejoin="round"/><text x="13" y="18" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="800" fill="#00e5c0">S</text></svg>
+      </div>
+      <div class="hwm">
+        <div class="hname"><span class="t">SIGN</span>BRIDGE</div>
+        <div class="hsub">ASL Real-Time</div>
+      </div>
+    </div>
+    <div class="hright">
+      <div class="ldw" id="ldw">
+        <div class="lbtn" id="lbtn"><span id="lflag">🇺🇸</span><span id="lname">English</span>
+          <svg class="lchev" width="8" height="5" viewBox="0 0 8 5" fill="none"><path d="M1 1l3 3 3-3" stroke="#6a7490" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </div>
+        <div class="ldrop" id="ldrop">
+          <div class="lopt sel" data-lang="en-US" data-flag="🇺🇸">🇺🇸 <span>English</span></div>
+          <div class="lopt" data-lang="es-ES" data-flag="🇪🇸">🇪🇸 <span>Spanish</span></div>
+          <div class="lopt" data-lang="fr-FR" data-flag="🇫🇷">🇫🇷 <span>French</span></div>
+          <div class="lopt" data-lang="de-DE" data-flag="🇩🇪">🇩🇪 <span>German</span></div>
+          <div class="lopt" data-lang="ar-SA" data-flag="🇸🇦">🇸🇦 <span>Arabic</span></div>
+          <div class="lopt" data-lang="ja-JP" data-flag="🇯🇵">🇯🇵 <span>Japanese</span></div>
+          <div class="lopt" data-lang="zh-CN" data-flag="🇨🇳">🇨🇳 <span>Chinese</span></div>
+          <div class="lopt" data-lang="hi-IN" data-flag="🇮🇳">🇮🇳 <span>Hindi</span></div>
+          <div class="lopt" data-lang="pt-BR" data-flag="🇧🇷">🇧🇷 <span>Portuguese</span></div>
+        </div>
+      </div>
+      <button id="cam-toggle" title="Toggle face tracking">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        Face Sync
+      </button>
+      <div class="ibtn" title="Settings">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+      </div>
+    </div>
+  </header>
+ 
+  <div class="main">
+    <div class="lpanel intro-hidden" id="lpanel">
+      <div class="card">
+        <div class="clbl">Speech Language</div>
+        <div class="sw"><select class="sty" id="slang">
+          <option value="en-US">English (US)</option><option value="es-ES">Spanish</option>
+          <option value="fr-FR">French</option><option value="de-DE">German</option>
+          <option value="ar-SA">Arabic</option><option value="ja-JP">Japanese</option>
+          <option value="zh-CN">Chinese</option><option value="hi-IN">Hindi</option>
+          <option value="pt-BR">Portuguese</option>
+        </select></div>
+      </div>
+      <div class="card">
+        <div class="clbl">Sign System</div>
+        <div class="sw"><select class="sty" id="ssys">
+          <option value="ASL">ASL — American</option>
+          <option value="BSL">BSL — British</option>
+          <option value="ISL">ISL — Indian</option>
+        </select></div>
+      </div>
+      <div class="card micw">
+        <div class="mico" id="mico" role="button" tabindex="0" aria-label="Toggle mic">
+          <div class="mbtn" id="mbtn">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v4M8 23h8"/></svg>
+          </div>
+          <div class="mr1"></div><div class="mr2"></div>
+        </div>
+        <div class="mlbl" id="mlbl">Tap to start</div>
+        <div class="merr" id="merr">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r=".5" fill="currentColor"/></svg>
+          Mic blocked<button class="mallw" id="mallw">Allow</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="clbl">Playback</div>
+        <div class="slr"><div class="slh"><span>Sign Speed</span><span class="slv" id="spv">1.0×</span></div><input type="range" id="sps" min=".4" max="2.2" step=".1" value="1"></div>
+        <div class="slr"><div class="slh"><span>Hand Scale</span><span class="slv" id="scv">1.0×</span></div><input type="range" id="scs" min=".6" max="1.8" step=".1" value="1"></div>
+      </div>
+      <div class="card">
+        <div class="clbl">Options</div>
+        <div class="tr"><span class="tn">Fingerspelling</span><div class="tog on" id="tfs"></div></div>
+        <div class="tr"><span class="tn">Loop Last Sign</span><div class="tog" id="tloop"></div></div>
+        <div class="tr"><span class="tn">Show Head</span><div class="tog on" id="thead"></div></div>
+        <div class="tr"><span class="tn">Mirror Expressions</span><div class="tog on" id="tmirror"></div></div>
+      </div>
+      <div class="card" id="cam-ctrl-card" style="display:none">
+        <div class="clbl">Camera</div>
+        <div class="slr">
+          <div class="slh"><span>Width</span><span class="slv" id="cam-w-val">148</span></div>
+          <input type="range" id="cam-w-sl" min="80" max="520" step="4" value="148">
+        </div>
+        <div class="slr">
+          <div class="slh"><span>Height</span><span class="slv" id="cam-h-val">110</span></div>
+          <input type="range" id="cam-h-sl" min="60" max="390" step="3" value="110">
+        </div>
+        <div class="slr" style="margin-top:4px">
+          <div class="slh"><span>Position X</span><span class="slv" id="cam-x-val">14</span></div>
+          <input type="range" id="cam-x-sl" min="0" max="900" step="2" value="14">
+        </div>
+        <div class="slr">
+          <div class="slh"><span>Position Y</span><span class="slv" id="cam-y-val">auto</span></div>
+          <input type="range" id="cam-y-sl" min="0" max="800" step="2" value="0">
+        </div>
+      </div>
+      <div class="sbar"><div class="sdot2" id="sdot"></div><span class="stxt" id="stxt">Ready</span></div>
+    </div>
+ 
+    <div class="cvwrap" id="cvw">
+      <canvas id="cv"></canvas>
+      <div class="cvover">
+        <div class="corn tl"></div><div class="corn tr"></div>
+        <div class="corn bl"></div><div class="corn br"></div>
+        <div class="wavew" id="wave"></div>
+        <div class="slabel" id="slabel">
+          <div class="slw" id="slw"></div>
+          <div class="slt" id="slt"></div>
+        </div>
+        <div id="speech-bubble">
+          <div class="bubble-inner">
+            <div class="bubble-text" id="bubble-text"></div>
+          </div>
+        </div>
+        <div id="mic-arrow">
+          <div class="arrow-pulse">
+            <span class="arrow-chevron">‹</span>
+            <span class="arrow-chevron">‹</span>
+            <span class="arrow-chevron">‹</span>
+          </div>
+        </div>
+        <!-- Camera PiP -->
+        <div id="cam-pip">
+          <video id="cam-video" autoplay muted playsinline></video>
+          <canvas id="cam-canvas"></canvas>
+          <div class="pip-label">FACE SYNC</div>
+          <div class="pip-rec"></div>
+          <div id="emotion-badge"><span class="emojo">😐</span><span id="emotion-txt">neutral</span></div>
+        </div>
+      </div>
+    </div>
+ 
+    <div class="rpanel intro-hidden" id="rpanel">
+      <div class="rh"><div class="rt">Transcript</div><div class="rclr" id="rclr">Clear</div></div>
+      <div class="rscrl" id="trans">
+        <div class="remp" id="remp"><div class="reimp">🤟</div><div class="remt">Start speaking and<br>signed words appear here</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+ 
+<div class="cap" id="cap"></div>
+<div class="intcap" id="intcap"></div>
+ 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+ 
+<script>
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+const ST={listening:false,signing:false,inputLang:'en-US',speed:1.0,scale:1.0,
+  fingerspell:true,loop:false,showHead:true,mirrorExpressions:true,
+  queue:[],lastSign:null,capWords:[],capIdx:-1};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ 
+// ══════════════════════════════════════════
+// UI WIRING
+// ══════════════════════════════════════════
+const ldw=$('ldw');
+$('lbtn').addEventListener('click',e=>{e.stopPropagation();ldw.classList.toggle('open');});
+document.addEventListener('click',()=>ldw.classList.remove('open'));
+document.querySelectorAll('.lopt').forEach(o=>{
+  o.addEventListener('click',e=>{
+    e.stopPropagation();
+    document.querySelectorAll('.lopt').forEach(x=>x.classList.remove('sel'));
+    o.classList.add('sel');ST.inputLang=o.dataset.lang;
+    $('lflag').textContent=o.dataset.flag;$('lname').textContent=o.querySelector('span').textContent;
+    $('slang').value=ST.inputLang;ldw.classList.remove('open');
+    if(rec)rec.lang=ST.inputLang;
+  });
+});
+$('slang').addEventListener('change',e=>{ST.inputLang=e.target.value;if(rec)rec.lang=ST.inputLang;});
+$('sps').addEventListener('input',e=>{ST.speed=parseFloat(e.target.value);$('spv').textContent=ST.speed.toFixed(1)+'×';});
+$('scs').addEventListener('input',e=>{
+  ST.scale=parseFloat(e.target.value);$('scv').textContent=ST.scale.toFixed(1)+'×';
+  if(LH)LH.group.scale.setScalar(ST.scale);
+  if(RH)RH.group.scale.set(-ST.scale,ST.scale,ST.scale);
+});
+$('tfs').addEventListener('click',function(){ST.fingerspell=!ST.fingerspell;this.classList.toggle('on',ST.fingerspell);});
+$('tloop').addEventListener('click',function(){ST.loop=!ST.loop;this.classList.toggle('on',ST.loop);});
+$('thead').addEventListener('click',function(){ST.showHead=!ST.showHead;this.classList.toggle('on',ST.showHead);if(headGrp)headGrp.visible=ST.showHead;});
+$('tmirror').addEventListener('click',function(){ST.mirrorExpressions=!ST.mirrorExpressions;this.classList.toggle('on',ST.mirrorExpressions);});
+function setStatus(cls,txt){$('sdot').className='sdot2'+(cls?' '+cls:'');$('stxt').textContent=txt;}
+function setMicUI(on){$('mbtn').classList.toggle('on',on);$('mlbl').textContent=on?'Listening…':'Tap to start';setStatus(on?'listening':'',on?'Listening':'Ready');}
+function setCap(words){
+  const bar=$('cap');bar.innerHTML=words.map((w,i)=>`<span class="cword" data-i="${i}">${esc(w)}</span>`).join('');
+  ST.capWords=words;ST.capIdx=-1;
+}
+function activateCap(i){
+  document.querySelectorAll('.cword').forEach((el,j)=>{
+    el.classList.remove('active','done');if(j<i)el.classList.add('done');if(j===i)el.classList.add('active');
+  });ST.capIdx=i;
+}
+function addBubble(text,tags){
+  $('remp').style.display='none';
+  const now=new Date(),ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const b=document.createElement('div');b.className='bub';
+  b.innerHTML=`<div class="btime">${ts}</div><div class="btxt">${esc(text)}</div><div class="btags">${tags.map(t=>`<span class="btag${t.type==='fs'?' fs':''}" data-w="${esc(t.word)}">${t.type==='fs'?'['+esc(t.word)+']':esc(t.word)}</span>`).join('')}</div>`;
+  b.querySelectorAll('.btag').forEach(el=>el.addEventListener('click',()=>replaySign(el.dataset.w)));
+  const sc=$('trans');sc.appendChild(b);requestAnimationFrame(()=>b.classList.add('in'));sc.scrollTop=sc.scrollHeight;
+}
+$('rclr').addEventListener('click',()=>{document.querySelectorAll('.bub').forEach(b=>b.remove());$('remp').style.display='';$('cap').innerHTML='';});
+let slT;
+function showSL(word,type){
+  clearTimeout(slT);$('slw').textContent=word.toUpperCase();$('slt').textContent=type==='fs'?'Fingerspelling':'ASL Sign';
+  $('slabel').classList.add('show');slT=setTimeout(()=>$('slabel').classList.remove('show'),1600);
+}
+const waveEl=$('wave');
+for(let i=0;i<26;i++){const b=document.createElement('div');b.className='wbar';b.style.height='2px';waveEl.appendChild(b);}
+let wRAF=null;
+function showWave(on){
+  waveEl.classList.toggle('show',on);
+  if(on&&!wRAF)animWave();else if(!on&&wRAF){cancelAnimationFrame(wRAF);wRAF=null;}
+}
+function animWave(){
+  const bars=waveEl.querySelectorAll('.wbar');let t=0;
+  function frame(){wRAF=requestAnimationFrame(frame);t+=.07;
+    bars.forEach((b,i)=>{const h=2+10*(0.5+0.5*Math.sin(t+i*.6));b.style.height=h+'px';b.style.opacity=0.28+0.5*(0.5+0.5*Math.sin(t*.75+i*.45));});}
+  frame();
+}
+ 
+// ══════════════════════════════════════════
+// THREE.JS SCENE
+// ══════════════════════════════════════════
+let scene,camera,renderer,clock,headGrp,stars,starGeo;
+let LH=null,RH=null;
+// Avatar face morph targets (set by face tracker)
+const FACE={
+  smile:0,         // 0-1 lip corner raise
+  mouthOpen:0,     // 0-1 jaw drop
+  leftBlink:0,     // 0-1 left eye close
+  rightBlink:0,    // 0-1 right eye close
+  browRaise:0,     // 0-1 brow lift
+  eyeTargetX:0,    // -1 to 1 gaze X
+  eyeTargetY:0,    // -1 to 1 gaze Y
+};
+// Refs to avatar face meshes for morphing
+const FMESH={
+  leftLidTop:null,rightLidTop:null,
+  leftIris:null,rightIris:null,
+  leftPupil:null,rightPupil:null,
+  jawBone:null,
+  leftLipCorner:null,rightLipCorner:null,
+  leftBrow:null,rightBrow:null,
+  upperLip:null,lowerLip:null,
+};
+// Smoothed face values (lerp targets)
+const FSM={smile:0,mouthOpen:0,leftBlink:0,rightBlink:0,browRaise:0,eyeX:0,eyeY:0};
+ 
+function initScene(){
+  const wrap=$('cvw'),cv=$('cv');
+  const W=wrap.clientWidth,H=wrap.clientHeight;
+  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+  renderer.setSize(W,H);renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));
+  renderer.setClearColor(0x080b14);renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+  scene=new THREE.Scene();scene.fog=new THREE.Fog(0x080b14,18,42);
+  camera=new THREE.PerspectiveCamera(38,W/H,.05,120);
+  camera.position.set(0,2.2,13.5);camera.lookAt(0,0.8,0);
+  clock=new THREE.Clock();
+  const key=new THREE.DirectionalLight(0xffffff,2.6);key.position.set(-2,5,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.001;scene.add(key);
+  const fl=new THREE.DirectionalLight(0x4facfe,.7);fl.position.set(3,0,3);scene.add(fl);
+  const rl=new THREE.DirectionalLight(0x00e5c0,.55);rl.position.set(-4,1,-3);scene.add(rl);
+  scene.add(new THREE.AmbientLight(0x111828,.45));
+  const pt=new THREE.PointLight(0x00e5c0,1.0,14);pt.position.set(0,-2,3);scene.add(pt);
+  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x0c0f1d,roughness:1}));
+  gnd.rotation.x=-Math.PI/2;gnd.position.y=-5;gnd.receiveShadow=true;scene.add(gnd);
+  buildStars();buildHead();
+  LH=buildHand(false);RH=buildHand(true);
+  LH.group.position.set(-1.8,-1.0,0);RH.group.position.set(1.8,-1.0,0);
+  RH.group.scale.set(-ST.scale,ST.scale,ST.scale);
+  LH.group.scale.setScalar(0.01);LH.group.position.y=2;LH.group.visible=false;
+  RH.group.scale.set(-0.01,0.01,0.01);RH.group.position.y=2;RH.group.visible=false;
+  window.addEventListener('resize',()=>{
+    const W2=wrap.clientWidth,H2=wrap.clientHeight;
+    camera.aspect=W2/H2;camera.updateProjectionMatrix();renderer.setSize(W2,H2);
+  });
+  renderer.setAnimationLoop(animLoop);
+}
+ 
+function buildStars(){
+  starGeo=new THREE.BufferGeometry();
+  const n=2200,pos=new Float32Array(n*3),col=new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=20+Math.random()*28;
+    pos[i*3]=r*Math.sin(ph)*Math.cos(th);pos[i*3+1]=r*Math.sin(ph)*Math.sin(th);pos[i*3+2]=r*Math.cos(ph);
+    const m=Math.random();col[i*3]=m*.3+(1-m)*.18;col[i*3+1]=m*.88+(1-m)*.58;col[i*3+2]=m*.72+(1-m)*.98;
+  }
+  starGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  starGeo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  stars=new THREE.Points(starGeo,new THREE.PointsMaterial({size:.052,transparent:true,opacity:.5,vertexColors:true,sizeAttenuation:true}));
+  scene.add(stars);
+}
+ 
+// ══════════════════════════════════════════
+// AVATAR HEAD — fully animatable
+// ══════════════════════════════════════════
+function buildHead(){
+  headGrp=new THREE.Group();scene.add(headGrp);
+  headGrp.position.set(0,4.5,0);
+  const skinMat=()=>new THREE.MeshPhysicalMaterial({color:0xf0c090,roughness:.55,metalness:0,transmission:.04,thickness:.3});
+  const head=new THREE.Mesh(new THREE.SphereGeometry(1.1,22,18),skinMat());
+  head.castShadow=true;headGrp.add(head);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.32,.36,.55,14),skinMat());
+  neck.position.y=-1.22;headGrp.add(neck);
+  [-1.1,1.1].forEach(sx=>{
+    const ear=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),skinMat());
+    ear.scale.z=.45;ear.position.set(sx*.97,0.02,0);headGrp.add(ear);
+  });
+  // Eyes — create lid groups for blink animation
+  const eyeWhite=new THREE.MeshPhysicalMaterial({color:0xfefefe,roughness:.2});
+  const eyeIrisMat=new THREE.MeshPhysicalMaterial({color:0x2a3a60,roughness:.3,metalness:.1});
+  const eyePupilMat=new THREE.MeshPhysicalMaterial({color:0x080808,roughness:.5});
+  const eyeLidMat=new THREE.MeshPhysicalMaterial({color:0xe8a878,roughness:.6});
+  const eyeSide=[{x:-.36,key:'left'},{x:.36,key:'right'}];
+  eyeSide.forEach(({x,key})=>{
+    const eyeGrp=new THREE.Group();eyeGrp.position.set(x,.14,.92);headGrp.add(eyeGrp);
+    const ew=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),eyeWhite.clone());
+    ew.scale.z=.7;eyeGrp.add(ew);
+    const iris=new THREE.Mesh(new THREE.CircleGeometry(.11,16),eyeIrisMat.clone());
+    iris.position.z=.125;eyeGrp.add(iris);
+    const pupil=new THREE.Mesh(new THREE.CircleGeometry(.065,12),eyePupilMat.clone());
+    pupil.position.z=.127;eyeGrp.add(pupil);
+    // Upper eyelid (torus arc) — we'll animate rotation Y to "close" it
+    const lidGrp=new THREE.Group();lidGrp.position.z=.05;eyeGrp.add(lidGrp);
+    const lid=new THREE.Mesh(new THREE.TorusGeometry(.165,.032,8,22,Math.PI),eyeLidMat.clone());
+    lid.rotation.x=Math.PI;lidGrp.add(lid);
+    // Lower lid
+    const lidBot=new THREE.Mesh(new THREE.TorusGeometry(.165,.022,6,18,Math.PI),eyeLidMat.clone());
+    lidBot.position.z=.0;lidBot.rotation.x=0;lidGrp.add(lidBot);
+    // Store refs
+    if(key==='left'){FMESH.leftLidTop=lidGrp;FMESH.leftIris=iris;FMESH.leftPupil=pupil;}
+    else{FMESH.rightLidTop=lidGrp;FMESH.rightIris=iris;FMESH.rightPupil=pupil;}
+  });
+  // Nose
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),skinMat());
+  nose.scale.set(.8,1,1.1);nose.position.set(0,-.18,1.02);headGrp.add(nose);
+  const nL=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),skinMat());
+  nL.position.set(-.1,-.26,1.0);headGrp.add(nL);
+  const nR=nL.clone();nR.position.x=.1;headGrp.add(nR);
+  // Mouth — animated jaw group
+  const jawGrp=new THREE.Group();jawGrp.position.set(0,-.42,0);headGrp.add(jawGrp);
+  FMESH.jawBone=jawGrp;
+  const lipMatTop=new THREE.MeshPhysicalMaterial({color:0xd07858,roughness:.4});
+  const lipMatBot=new THREE.MeshPhysicalMaterial({color:0xb8604a,roughness:.4});
+  // Upper lip (stays on head)
+  const upperLip=new THREE.Mesh(new THREE.TorusGeometry(.22,.035,6,24,Math.PI),lipMatTop.clone());
+  upperLip.position.set(0,0,1.0);upperLip.rotation.x=Math.PI;headGrp.add(upperLip);
+  FMESH.upperLip=upperLip;
+  const cupid=new THREE.Mesh(new THREE.TorusGeometry(.12,.028,6,16,Math.PI),lipMatTop.clone());
+  cupid.position.set(0,.04,1.01);headGrp.add(cupid);
+  // Lower lip (on jaw group, moves with jaw open)
+  const lowerLip=new THREE.Mesh(new THREE.TorusGeometry(.22,.038,6,24,Math.PI),lipMatBot.clone());
+  lowerLip.position.set(0,.04,1.0);lowerLip.rotation.x=0;jawGrp.add(lowerLip);
+  FMESH.lowerLip=lowerLip;
+  // Lip corners for smile — small sphere accents
+  const lcL=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),lipMatTop.clone());
+  lcL.position.set(-.2,0,1.0);headGrp.add(lcL);FMESH.leftLipCorner=lcL;
+  const lcR=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),lipMatTop.clone());
+  lcR.position.set(.2,0,1.0);headGrp.add(lcR);FMESH.rightLipCorner=lcR;
+  // Eyebrows
+  const browMat=new THREE.MeshPhysicalMaterial({color:0x7a5530,roughness:.8});
+  const browDefs=[{x:-.36,key:'left',rz:.15},{x:.36,key:'right',rz:-.15}];
+  browDefs.forEach(({x,key,rz})=>{
+    const bg=new THREE.Group();
+    bg.scale.z=.4;bg.rotation.z=rz;bg.position.set(x,.38,.98);
+    const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.24,8),browMat.clone());
+    bg.add(cyl);
+    const capL=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),browMat.clone());capL.position.y=-.12;bg.add(capL);
+    const capR=capL.clone();capR.position.y=.12;bg.add(capR);
+    headGrp.add(bg);
+    if(key==='left')FMESH.leftBrow=bg;else FMESH.rightBrow=bg;
+  });
+  // Hair
+  const hairMat=new THREE.MeshPhysicalMaterial({color:0x2a1a0e,roughness:.9});
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(1.12,22,12,0,Math.PI*2,0,Math.PI*.52),hairMat);
+  hair.position.y=.02;headGrp.add(hair);
+  // Shoulders
+  const shoulderMat=new THREE.MeshPhysicalMaterial({color:0x1a2240,roughness:.7});
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.1,1.2,20),shoulderMat);
+  torso.position.y=-2.0;headGrp.add(torso);
+  const shoulderGeo=new THREE.SphereGeometry(.65,14,10);
+  [-1.35,1.35].forEach(sx=>{
+    const sh=new THREE.Mesh(shoulderGeo,shoulderMat.clone());sh.scale.y=.6;sh.position.set(sx,-1.55,0);headGrp.add(sh);
+  });
+  headGrp.visible=true;
+}
+ 
+// ══════════════════════════════════════════
+// AVATAR FACE MORPH — driven by face tracker
+// ══════════════════════════════════════════
+function updateAvatarFace(){
+  if(!ST.mirrorExpressions) return;
+  const s=0.10; // lerp speed per frame
+  FSM.smile     += (FACE.smile     - FSM.smile)     * s;
+  FSM.mouthOpen += (FACE.mouthOpen - FSM.mouthOpen) * s;
+  FSM.leftBlink += (FACE.leftBlink - FSM.leftBlink) * s;
+  FSM.rightBlink+= (FACE.rightBlink- FSM.rightBlink)* s;
+  FSM.browRaise += (FACE.browRaise - FSM.browRaise) * s;
+  FSM.eyeX      += (FACE.eyeTargetX- FSM.eyeX)      * 0.08;
+  FSM.eyeY      += (FACE.eyeTargetY- FSM.eyeY)      * 0.08;
+ 
+  // ── BLINK: rotate upper lid down (closing)
+  // When blink=0: lid is open (rotationX = π), blink=1: lid sweeps down (rotationX → 0)
+  if(FMESH.leftLidTop){
+    const cl = FSM.leftBlink;
+    FMESH.leftLidTop.rotation.x = Math.PI * (1 - cl * 0.90);
+    FMESH.leftLidTop.position.y = -cl * 0.10;
+  }
+  if(FMESH.rightLidTop){
+    const cr = FSM.rightBlink;
+    FMESH.rightLidTop.rotation.x = Math.PI * (1 - cr * 0.90);
+    FMESH.rightLidTop.position.y = -cr * 0.10;
+  }
+ 
+  // ── IRIS GAZE — move iris/pupil in eye socket
+  const gx=FSM.eyeX*0.028, gy=FSM.eyeY*0.018;
+  [FMESH.leftIris,FMESH.rightIris].forEach(m=>{if(m){m.position.x=gx;m.position.y=-gy+0;}});
+  [FMESH.leftPupil,FMESH.rightPupil].forEach(m=>{if(m){m.position.x=gx;m.position.y=-gy;}});
+ 
+  // ── SMILE — lift lip corners and upper lip
+  const sm = FSM.smile;
+  if(FMESH.leftLipCorner) FMESH.leftLipCorner.position.y = sm * 0.12;
+  if(FMESH.rightLipCorner)FMESH.rightLipCorner.position.y= sm * 0.12;
+  if(FMESH.upperLip){
+    // Compress torus width slightly on big smile
+    FMESH.upperLip.position.y = -0.42 + sm * 0.04;
+  }
+ 
+  // ── JAW OPEN
+  const mo = FSM.mouthOpen;
+  if(FMESH.jawBone){
+    FMESH.jawBone.position.y = -0.42 - mo * 0.22;
+    FMESH.jawBone.rotation.x = mo * 0.22;
+  }
+ 
+  // ── BROW RAISE — move brow groups up
+  const br = FSM.browRaise;
+  if(FMESH.leftBrow) FMESH.leftBrow.position.y = 0.38 + br * 0.18;
+  if(FMESH.rightBrow)FMESH.rightBrow.position.y= 0.38 + br * 0.18;
+}
+ 
+// ══════════════════════════════════════════
+// HAND BUILDER
+// ══════════════════════════════════════════
+function makeSkinMat(){return new THREE.MeshPhysicalMaterial({color:0xf2c09a,roughness:.56,metalness:0,transmission:.05,thickness:.35,ior:1.38});}
+function makeNailMat(){return new THREE.MeshPhysicalMaterial({color:0xd49070,roughness:.28,metalness:.32});}
+function makeKnuckleMat(){return new THREE.MeshPhysicalMaterial({color:0xe4a87e,roughness:.62,metalness:0});}
+ 
+function buildHand(isLeft){
+  const grp=new THREE.Group();scene.add(grp);const bones={};
+  const palm=new THREE.Mesh(new THREE.BoxGeometry(1.12,1.32,.28,2,2,2),makeSkinMat());
+  palm.castShadow=true;palm.receiveShadow=true;grp.add(palm);
+  const wrist=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.16,14),makeSkinMat());
+  wrist.position.set(0,-.72,0);grp.add(wrist);
+  const FDEFS=[
+    {name:'index', px:-.31,py:.70,lens:[.42,.30,.21],radii:[.086,.076,.064]},
+    {name:'middle',px: .01,py:.76,lens:[.46,.32,.23],radii:[.090,.078,.066]},
+    {name:'ring',  px: .32,py:.70,lens:[.42,.30,.21],radii:[.084,.074,.062]},
+    {name:'pinky', px: .58,py:.55,lens:[.30,.21,.16],radii:[.072,.062,.051]},
+  ];
+  FDEFS.forEach(def=>{
+    const fg=new THREE.Group();fg.position.set(def.px,def.py,0);grp.add(fg);
+    bones[def.name]=[];let parent=fg;
+    def.lens.forEach((len,pi)=>{
+      const seg=new THREE.Group();if(pi>0)seg.position.y=def.lens[pi-1]*2.0;
+      parent.add(seg);const r0=def.radii[pi],r1=def.radii[pi]*.9;
+      const cyl=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,len*2,10),makeSkinMat());
+      cyl.position.y=len;cyl.castShadow=true;seg.add(cyl);
+      const jt=new THREE.Mesh(new THREE.SphereGeometry(r0*1.06,10,8),makeKnuckleMat());seg.add(jt);
+      if(pi===def.lens.length-1){const nail=new THREE.Mesh(new THREE.BoxGeometry(r0*1.4,len*.85,.04),makeNailMat());nail.position.set(0,len*1.55,r0*.85);seg.add(nail);}
+      bones[def.name].push(seg);parent=seg;
+    });
+  });
+  const thumbRoot=new THREE.Group();
+  thumbRoot.position.set(-.56,-.08,.04);
+  thumbRoot.rotation.z=0.52;thumbRoot.rotation.x=-0.12;thumbRoot.rotation.y=0.18;
+  grp.add(thumbRoot);bones.thumb=[];
+  const TLENS=[.38,.32,.24],TRADII=[.096,.086,.074];let tParent=thumbRoot;
+  TLENS.forEach((len,pi)=>{
+    const seg=new THREE.Group();if(pi>0)seg.position.y=TLENS[pi-1]*2.0;
+    tParent.add(seg);const r0=TRADII[pi],r1=TRADII[pi]*.9;
+    const cyl=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,len*2,10),makeSkinMat());
+    cyl.position.y=len;cyl.castShadow=true;seg.add(cyl);
+    const jt=new THREE.Mesh(new THREE.SphereGeometry(r0*1.06,10,8),makeKnuckleMat());seg.add(jt);
+    if(pi===TLENS.length-1){const nail=new THREE.Mesh(new THREE.BoxGeometry(r0*1.3,.85*.24,.04),makeNailMat());nail.position.set(0,len*1.52,r0*.82);seg.add(nail);}
+    bones.thumb.push(seg);tParent=seg;
+  });
+  return{group:grp,bones,thumbRoot};
+}
+ 
+function animHandsIn(){
+  if(LH){LH.group.visible=true;gsap.to(LH.group.scale,{x:ST.scale,y:ST.scale,z:ST.scale,duration:1.2,ease:'elastic.out(1,.48)'});gsap.to(LH.group.position,{y:-1.0,duration:1.2,ease:'elastic.out(1,.48)'});}
+  if(RH){RH.group.visible=true;gsap.to(RH.group.scale,{x:-ST.scale,y:ST.scale,z:ST.scale,duration:1.2,delay:0.08,ease:'elastic.out(1,.48)'});gsap.to(RH.group.position,{y:-1.0,duration:1.2,delay:0.08,ease:'elastic.out(1,.48)'});}
+  setTimeout(runIntroSequence,1400);
+}
+ 
+// ══════════════════════════════════════════
+// INTRO SEQUENCE
+// ══════════════════════════════════════════
+const INTRO={active:true,headTarget:{y:0,x:0},headLookSpeed:0.018,pointing:false};
+function runIntroSequence(){
+  const bubble=$('speech-bubble'),bubbleText=$('bubble-text'),micArrow=$('mic-arrow');
+  INTRO.headTarget={y:0.55,x:0.05};INTRO.headLookSpeed=0.022;
+  setTimeout(()=>{INTRO.headTarget={y:-0.5,x:0.03};},900);
+  setTimeout(()=>{INTRO.headTarget={y:0.06,x:0.0};INTRO.headLookSpeed=0.028;},1900);
+  setTimeout(()=>{
+    typeIntoBubble(bubbleText,[{text:"Hey, I'm ",cls:'hi'},{text:'3issam',cls:'name'},{text:", your ASL buddy! 🤟",cls:''}],42,()=>{});
+    bubble.classList.add('show');
+  },2400);
+  setTimeout(()=>{INTRO.headTarget={y:-0.72,x:-0.06};INTRO.headLookSpeed=0.016;},5200);
+  setTimeout(()=>{doIntroPoint();},5800);
+  setTimeout(()=>{
+    bubble.classList.add('hide');
+    setTimeout(()=>{
+      bubble.classList.remove('show','hide');bubbleText.innerHTML='';
+      bubble.style.top='22%';bubble.style.left='50%';
+      typeIntoBubble(bubbleText,[{text:"Tap ",cls:''},{text:'Face Sync',cls:'mic-hint'},{text:" to mirror your expressions ✨",cls:''}],38,()=>{micArrow.classList.add('show');});
+      bubble.classList.add('show');
+    },320);
+  },6600);
+  setTimeout(()=>{revealSidebars();},9200);
+  setTimeout(()=>{
+    bubble.classList.add('hide');micArrow.classList.remove('show');
+    setTimeout(()=>{
+      bubble.style.display='none';INTRO.active=false;INTRO.pointing=false;
+      applyPoseBoth(NEUTRAL,NEUTRAL,600,null);
+      INTRO.headTarget={y:0,x:0};INTRO.headLookSpeed=0.018;
+    },400);
+  },11000);
+}
+function typeIntoBubble(el,segments,speed,onDone){
+  el.innerHTML='';
+  let spans=segments.map(s=>{const sp=document.createElement('span');if(s.cls)sp.className=s.cls;sp.textContent='';el.appendChild(sp);return{el:sp,text:s.text};});
+  const cur=document.createElement('span');cur.className='bubble-cursor';el.appendChild(cur);
+  let si=0,ci=0;
+  function tick(){if(si>=spans.length){cur.remove();if(onDone)onDone();return;}const seg=spans[si];if(ci<seg.text.length){seg.el.textContent+=seg.text[ci];ci++;setTimeout(tick,speed+Math.random()*18);}else{si++;ci=0;setTimeout(tick,speed*.5);}}
+  tick();
+}
+function doIntroPoint(){
+  if(!LH)return;INTRO.pointing=true;
+  const pointPose={thumb:[.55,.48,.3],index:[0,0,0],middle:[.90,.88,.78],ring:[.90,.88,.78],pinky:[.88,.86,.76],wrist:{x:-.18,y:-.3,z:.15}};
+  gsap.to(LH.group.position,{x:-2.8,y:0.6,z:0.5,duration:.9,ease:'power2.out'});
+  gsap.to(LH.group.rotation,{z:.5,y:-.4,duration:.9,ease:'power2.out'});
+  applyPose(LH,pointPose,700,null);
+  setTimeout(()=>{
+    gsap.timeline().to(LH.group.position,{x:-3.1,duration:.3,ease:'sine.inOut'}).to(LH.group.position,{x:-2.7,duration:.3,ease:'sine.inOut'}).to(LH.group.position,{x:-3.0,duration:.35,ease:'sine.inOut'});
+  },1000);
+}
+function revealSidebars(){
+  $('lpanel').classList.remove('intro-hidden');
+  setTimeout(()=>$('rpanel').classList.remove('intro-hidden'),140);
+  setTimeout(()=>gsap.to(camera.position,{z:13.5,duration:.8,ease:'power2.inOut'}),200);
+}
+ 
+// ══════════════════════════════════════════
+// NEUTRAL + POSE SYSTEM
+// ══════════════════════════════════════════
+const NEUTRAL={
+  thumb:[0.10,0.06,0.0],index:[0.06,0.04,0.02],middle:[0.06,0.04,0.02],
+  ring:[0.09,0.05,0.02],pinky:[0.14,0.07,0.03],wrist:{x:0,y:0,z:0}
+};
+const MAXC={
+  thumb:[0.72,1.05,0.85],index:[1.30,1.55,1.38],middle:[1.30,1.55,1.38],
+  ring:[1.30,1.55,1.38],pinky:[1.30,1.55,1.38]
+};
+function applyPose(hand,pose,durMs,onDone){
+  if(!hand){if(onDone)onDone();return;}
+  const dur=(durMs/1000)/ST.speed;let pending=0,done=0;
+  const fin=()=>{done++;if(done>=pending&&onDone)onDone();};
+  ['thumb','index','middle','ring','pinky'].forEach(fn=>{
+    const chain=hand.bones[fn];if(!chain)return;
+    const curls=pose[fn]||NEUTRAL[fn];const maxC=MAXC[fn];
+    chain.forEach((seg,pi)=>{if(pi>=curls.length)return;pending++;const angle=curls[pi]*maxC[pi];gsap.to(seg.rotation,{x:-angle,duration:dur,ease:'power2.inOut',onComplete:fin});});
+  });
+  if(pose.wrist){const isRH=(hand===RH);gsap.to(hand.group.rotation,{x:pose.wrist.x||0,y:isRH?-(pose.wrist.y||0):(pose.wrist.y||0),z:isRH?-(pose.wrist.z||0):(pose.wrist.z||0),duration:dur*.82,ease:'power2.inOut'});}
+  if(pending===0&&onDone)onDone();
+}
+function applyPoseBoth(poseD,poseND,durMs,onDone){
+  let a=false,b=false;const check=()=>{if(a&&b&&onDone)onDone();};
+  applyPose(LH,poseD,durMs,()=>{a=true;check();});
+  applyPose(RH,poseND||NEUTRAL,durMs,()=>{b=true;check();});
+}
+ 
+// ══════════════════════════════════════════
+// MOTIONS
+// ══════════════════════════════════════════
+function doMotion(hand,type,dur){
+  if(!hand)return;const g=hand.group;const d=dur/ST.speed;
+  switch(type){
+    case'wave':gsap.timeline().to(g.rotation,{z:.38,duration:d*.22,ease:'sine.inOut'}).to(g.rotation,{z:-.38,duration:d*.22,ease:'sine.inOut'}).to(g.rotation,{z:.25,duration:d*.18,ease:'sine.inOut'}).to(g.rotation,{z:0,duration:d*.18,ease:'sine.out'});break;
+    case'nod':gsap.timeline().to(g.position,{y:0,duration:d*.25,ease:'sine.out'}).to(g.position,{y:-.3,duration:d*.2,ease:'sine.in'}).to(g.position,{y:.1,duration:d*.17,ease:'sine.out'}).to(g.position,{y:-.5,duration:d*.18,ease:'sine.inOut'});break;
+    case'shake':gsap.timeline().to(g.rotation,{y:.4,duration:d*.15,ease:'sine.inOut'}).to(g.rotation,{y:-.4,duration:d*.18,ease:'sine.inOut'}).to(g.rotation,{y:.28,duration:d*.15,ease:'sine.inOut'}).to(g.rotation,{y:-.2,duration:d*.13,ease:'sine.inOut'}).to(g.rotation,{y:0,duration:d*.1,ease:'sine.out'});break;
+    case'circle':gsap.timeline().to(g.position,{x:g.position.x+.45,y:-.2,duration:d*.25,ease:'sine.inOut'}).to(g.position,{x:g.position.x,y:.2,duration:d*.25,ease:'sine.inOut'}).to(g.position,{x:g.position.x-.45,y:-.2,duration:d*.25,ease:'sine.inOut'}).to(g.position,{x:g.position.x,y:-.5,duration:d*.25,ease:'sine.inOut'});break;
+    case'forward_arc':gsap.timeline().to(g.position,{z:1.1,y:0,duration:d*.45,ease:'power2.out'}).to(g.position,{z:0,y:-.5,duration:d*.45,ease:'power2.in'});break;
+    case'lift':gsap.timeline().to(g.position,{y:.4,duration:d*.38,ease:'power2.out'}).to(g.position,{y:-.5,duration:d*.38,ease:'power2.in'});break;
+    case'tap_chin':gsap.timeline().to(g.position,{y:.8,duration:d*.22,ease:'sine.out'}).to(g.position,{y:.5,duration:d*.14,ease:'sine.in'}).to(g.position,{y:.8,duration:d*.17,ease:'sine.out'}).to(g.position,{y:-.5,duration:d*.2,ease:'power2.in'});break;
+    case'outward':gsap.timeline().to(g.position,{x:g.position.x+(g.position.x<0?-.5:.5),z:.3,duration:d*.38,ease:'power2.out'}).to(g.position,{x:g.position.x,z:0,duration:d*.38,ease:'power2.in'});break;
+    case'chest_circle':gsap.timeline().to(g.position,{y:-.1,duration:d*.25,ease:'sine.inOut'}).to(g.position,{x:g.position.x+.3,y:-.5,duration:d*.25,ease:'sine.inOut'}).to(g.position,{y:-.8,duration:d*.25,ease:'sine.inOut'}).to(g.position,{x:g.position.x,y:-.5,duration:d*.25,ease:'sine.inOut'});break;
+    case'toward_forehead':gsap.timeline().to(g.position,{y:1.8,z:.5,duration:d*.4,ease:'power2.out'}).to(g.position,{y:-.5,z:0,duration:d*.4,ease:'power2.in'});break;
+  }
+}
+ 
+function flashHand(hand){
+  if(!hand)return;
+  hand.group.traverse(obj=>{if(obj.isMesh&&obj.material&&obj.material.emissive!==undefined){gsap.to(obj.material.emissive,{r:.3,g:.5,b:.4,duration:.09,yoyo:true,repeat:1,onComplete:()=>obj.material.emissive.set(0,0,0)});}});
+}
+function burstStars(){
+  if(!starGeo)return;
+  const pos=starGeo.attributes.position.array;
+  for(let i=0;i<50;i++){
+    const idx=Math.floor(Math.random()*(pos.length/3))*3;const ox=pos[idx],oy=pos[idx+1],oz=pos[idx+2];
+    gsap.to({v:0},{v:1,duration:.32,onUpdate(){const t=this.targets()[0].v;pos[idx]=ox+ox*.22*t;pos[idx+1]=oy+oy*.22*t;pos[idx+2]=oz+oz*.22*t;starGeo.attributes.position.needsUpdate=true;},onComplete(){gsap.to({v:1},{v:0,duration:.5,onUpdate(){const t=1-this.targets()[0].v;pos[idx]=ox+ox*.22*t;pos[idx+1]=oy+oy*.22*t;pos[idx+2]=oz+oz*.22*t;starGeo.attributes.position.needsUpdate=true;}});}});
+  }
+}
+ 
+// ══════════════════════════════════════════
+// ASL DICTIONARY (from original, preserved)
+// ══════════════════════════════════════════
+const ASL={
+  'A':{thumb:[.38,.52,.1],index:[.92,.86,.78],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:0,z:0},sym:false},
+  'B':{thumb:[.88,.78,.12],index:[0,.02,0],middle:[0,.02,0],ring:[0,.03,.01],pinky:[0,.04,.02],wrist:{x:0,y:.1,z:0},sym:false},
+  'C':{thumb:[.18,.28,.08],index:[.24,.48,.32],middle:[.22,.54,.35],ring:[.22,.58,.35],pinky:[.25,.50,.30],wrist:{x:0,y:0,z:0},sym:false},
+  'D':{thumb:[.40,.48,.28],index:[0,.12,.07],middle:[.90,.82,.76],ring:[.90,.85,.78],pinky:[.90,.85,.78],wrist:{x:0,y:0,z:0},sym:false},
+  'E':{thumb:[.60,.54,.44],index:[.48,.65,.60],middle:[.48,.68,.62],ring:[.50,.70,.62],pinky:[.50,.68,.58],wrist:{x:0,y:0,z:0},sym:false},
+  'F':{thumb:[.26,.50,.30],index:[.26,.52,.34],middle:[0,.04,.02],ring:[.04,.06,.02],pinky:[.12,.08,.04],wrist:{x:0,y:.08,z:0},sym:false},
+  'G':{thumb:[.08,.04,0],index:[.10,.08,.04],middle:[.90,.88,.80],ring:[.90,.88,.80],pinky:[.90,.86,.78],wrist:{x:0,y:-.30,z:.16},sym:false},
+  'H':{thumb:[.52,.38,.08],index:[.12,.06,.04],middle:[.12,.06,.04],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:-.18,z:0},sym:false},
+  'I':{thumb:[.48,.32,.08],index:[.92,.88,.8],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[0,0,0],wrist:{x:0,y:0,z:0},sym:false},
+  'J':{thumb:[.48,.32,.08],index:[.92,.88,.8],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[0,0,0],wrist:{x:0,y:.18,z:-.12},sym:false},
+  'K':{thumb:[.05,.28,.18],index:[0,.04,.02],middle:[.06,.1,.06],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:0,z:0},sym:false},
+  'L':{thumb:[0,0,0],index:[0,0,0],middle:[.86,.84,.76],ring:[.86,.84,.76],pinky:[.86,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'M':{thumb:[.36,.30,.16],index:[.68,.80,.70],middle:[.68,.80,.70],ring:[.68,.78,.68],pinky:[.86,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'N':{thumb:[.36,.30,.16],index:[.68,.80,.70],middle:[.66,.78,.68],ring:[.86,.84,.76],pinky:[.86,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'O':{thumb:[.18,.60,.40],index:[.40,.62,.38],middle:[.52,.82,.40],ring:[.56,.98,.42],pinky:[.60,.90,.42],wrist:{x:0,y:0,z:0},sym:false},
+  'P':{thumb:[.04,.26,.16],index:[0,.04,.02],middle:[.04,.08,.05],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:.50,y:0,z:0},sym:false},
+  'Q':{thumb:[.08,.04,0],index:[.10,.08,.04],middle:[.90,.88,.80],ring:[.90,.88,.80],pinky:[.90,.86,.78],wrist:{x:.40,y:-.10,z:0},sym:false},
+  'R':{thumb:[.50,.36,.08],index:[0,.04,.02],middle:[.04,.06,.04],ring:[.86,.84,.76],pinky:[.86,.84,.76],wrist:{x:0,y:0,z:.06},sym:false},
+  'S':{thumb:[.50,.74,.26],index:[.90,.84,.76],middle:[.90,.86,.78],ring:[.90,.86,.78],pinky:[.90,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'T':{thumb:[.60,.76,.26],index:[.72,.84,.76],middle:[.90,.86,.78],ring:[.90,.86,.78],pinky:[.90,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'U':{thumb:[.46,.30,.06],index:[0,0,0],middle:[0,0,0],ring:[.86,.84,.76],pinky:[.86,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'V':{thumb:[.46,.30,.06],index:[0,.02,.01],middle:[0,.02,.01],ring:[.86,.84,.76],pinky:[.86,.84,.76],wrist:{x:0,y:0,z:.05},sym:false},
+  'W':{thumb:[.56,.40,.10],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[.86,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'X':{thumb:[.46,.30,.06],index:[.26,.66,.56],middle:[.90,.86,.78],ring:[.90,.86,.78],pinky:[.90,.84,.76],wrist:{x:0,y:0,z:0},sym:false},
+  'Y':{thumb:[0,.04,.02],index:[.90,.84,.76],middle:[.90,.86,.78],ring:[.90,.86,.78],pinky:[0,0,0],wrist:{x:0,y:0,z:0},sym:false},
+  'Z':{thumb:[.46,.30,.06],index:[0,.04,.02],middle:[.90,.86,.78],ring:[.90,.86,.78],pinky:[.90,.84,.76],wrist:{x:0,y:-.08,z:0},sym:false},
+  'hello':{D:{thumb:[.1,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:0,y:0,z:.22}},ND:NEUTRAL,motion:'wave',motionHand:'D',sym:false},
+  'yes':{D:{thumb:[.48,.72,.28],index:[.88,.84,.76],middle:[.88,.86,.78],ring:[.88,.86,.78],pinky:[.88,.84,.76],wrist:{x:.22,y:0,z:0}},ND:NEUTRAL,motion:'nod',motionHand:'D',sym:false},
+  'no':{D:{thumb:[.28,.38,.08],index:[0,.08,.04],middle:[0,.08,.04],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:.28,z:0}},ND:NEUTRAL,motion:'shake',motionHand:'D',sym:false},
+  'please':{D:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:-.15,y:0,z:0}},ND:NEUTRAL,motion:'chest_circle',motionHand:'D',sym:false},
+  'thank_you':{D:{thumb:[.1,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:-.25,y:0,z:0}},ND:NEUTRAL,motion:'forward_arc',motionHand:'D',sym:false},
+  'thanks':{D:{thumb:[.1,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:-.25,y:0,z:0}},ND:NEUTRAL,motion:'forward_arc',motionHand:'D',sym:false},
+  'love':{D:{thumb:[0,.04,.02],index:[0,.02,.01],middle:[.92,.88,.82],ring:[.92,.88,.82],pinky:[0,.02,.01],wrist:{x:.14,y:0,z:.26}},ND:NEUTRAL,motion:null,sym:false},
+  'help':{D:{thumb:[0,.1,.04],index:[.82,.86,.78],middle:[.82,.86,.78],ring:[.82,.86,.78],pinky:[.82,.84,.76],wrist:{x:0,y:0,z:0}},ND:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:.2,y:0,z:0}},motion:'lift',motionHand:'both',sym:true},
+  'sorry':{D:{thumb:[.52,.72,.26],index:[.92,.86,.78],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'chest_circle',motionHand:'D',sym:false},
+  'good':{D:{thumb:[0,.04,.02],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:-.18,y:0,z:0}},ND:NEUTRAL,motion:'forward_arc',motionHand:'D',sym:false},
+  'bad':{D:{thumb:[.48,.32,.08],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'outward',motionHand:'D',sym:false},
+  'water':{D:{thumb:[.52,.38,.08],index:[0,.08,.04],middle:[0,.08,.04],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:.18,z:0}},ND:NEUTRAL,motion:'tap_chin',motionHand:'D',sym:false},
+  'eat':{D:{thumb:[.3,.48,.28],index:[.22,.52,.42],middle:[.25,.52,.42],ring:[.25,.52,.42],pinky:[.28,.48,.38],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'tap_chin',motionHand:'D',sym:false},
+  'more':{D:{thumb:[.18,.62,.42],index:[.2,.6,.4],middle:[.2,.62,.42],ring:[.22,.64,.42],pinky:[.25,.56,.36],wrist:{x:0,y:0,z:0}},ND:{thumb:[.18,.62,.42],index:[.2,.6,.4],middle:[.2,.62,.42],ring:[.22,.64,.42],pinky:[.25,.56,.36],wrist:{x:0,y:0,z:0}},motion:'outward',motionHand:'both',sym:true},
+  'stop':{D:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:0,y:.28,z:.45}},ND:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:.22,y:0,z:0}},motion:null,sym:false},
+  'go':{D:{thumb:[.48,.32,.08],index:[0,0,0],middle:[.88,.86,.78],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:-.18,z:0}},ND:NEUTRAL,motion:'outward',motionHand:'D',sym:false},
+  'come':{D:{thumb:[.48,.32,.08],index:[.12,.08,.04],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:.18,z:0}},ND:NEUTRAL,motion:'lift',motionHand:'D',sym:false},
+  'know':{D:{thumb:[.48,.32,.08],index:[0,.06,.03],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'toward_forehead',motionHand:'D',sym:false},
+  'understand':{D:{thumb:[.48,.32,.08],index:[0,.02,.01],middle:[0,.02,.01],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'toward_forehead',motionHand:'D',sym:false},
+  'want':{D:{thumb:[.08,.04,0],index:[.3,.5,.38],middle:[.3,.52,.4],ring:[.32,.52,.4],pinky:[.34,.48,.36],wrist:{x:.12,y:0,z:0}},ND:{thumb:[.08,.04,0],index:[.3,.5,.38],middle:[.3,.52,.4],ring:[.32,.52,.4],pinky:[.34,.48,.36],wrist:{x:.12,y:0,z:0}},motion:'lift',motionHand:'both',sym:true},
+  'need':{D:{thumb:[.28,.22,.04],index:[.28,.65,.55],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:.35,y:0,z:0}},ND:NEUTRAL,motion:null,sym:false},
+  'name':{D:{thumb:[.48,.32,.08],index:[.08,.06,.03],middle:[.08,.06,.03],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:null,sym:false},
+  'my':{D:{thumb:[.52,.42,.14],index:[.68,.72,.68],middle:[.68,.74,.7],ring:[.68,.74,.7],pinky:[.68,.72,.68],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:null,sym:false},
+  'you':{D:{thumb:[.48,.32,.08],index:[0,.04,.02],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:-.14,z:0}},ND:NEUTRAL,motion:'outward',motionHand:'D',sym:false},
+  'i':{D:{thumb:[.48,.32,.08],index:[0,.04,.02],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:.1,y:.3,z:0}},ND:NEUTRAL,motion:null,sym:false},
+  'we':{D:{thumb:[.48,.32,.08],index:[0,.04,.02],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:.08,y:0,z:0}},ND:NEUTRAL,motion:'circle',motionHand:'D',sym:false},
+  'learn':{D:{thumb:[.28,.45,.28],index:[.2,.5,.4],middle:[.22,.5,.4],ring:[.22,.5,.4],pinky:[.25,.46,.36],wrist:{x:0,y:0,z:0}},ND:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:.22,y:0,z:0}},motion:'toward_forehead',motionHand:'D',sym:false},
+  'work':{D:{thumb:[.52,.72,.26],index:[.92,.86,.78],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:0,z:0}},ND:{thumb:[.52,.72,.26],index:[.92,.86,.78],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:.15,y:0,z:0}},motion:'circle',motionHand:'D',sym:true},
+  'home':{D:{thumb:[.18,.62,.42],index:[.2,.6,.4],middle:[.2,.62,.42],ring:[.22,.64,.42],pinky:[.25,.56,.36],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'tap_chin',motionHand:'D',sym:false},
+  'where':{D:{thumb:[.48,.32,.08],index:[0,.04,.02],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'shake',motionHand:'D',sym:false},
+  'what':{D:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:.25,y:0,z:0}},ND:NEUTRAL,motion:'shake',motionHand:'D',sym:false},
+  'who':{D:{thumb:[0,0,0],index:[0,0,0],middle:[.88,.86,.78],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'circle',motionHand:'D',sym:false},
+  'when':{D:{thumb:[.48,.32,.08],index:[0,.04,.02],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'circle',motionHand:'D',sym:false},
+  'see':{D:{thumb:[.48,.32,.08],index:[0,.02,.01],middle:[0,.02,.01],ring:[.88,.86,.78],pinky:[.88,.86,.78],wrist:{x:0,y:0,z:0}},ND:NEUTRAL,motion:'outward',motionHand:'D',sym:false},
+  'family':{D:{thumb:[.28,.52,.32],index:[.28,.55,.36],middle:[0,.04,.02],ring:[0,.04,.02],pinky:[0,.04,.02],wrist:{x:0,y:0,z:0}},ND:{thumb:[.28,.52,.32],index:[.28,.55,.36],middle:[0,.04,.02],ring:[0,.04,.02],pinky:[0,.04,.02],wrist:{x:0,y:0,z:0}},motion:'circle',motionHand:'both',sym:true},
+  'friend':{D:{thumb:[.48,.32,.08],index:[.28,.68,.58],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:0,y:0,z:0}},ND:{thumb:[.48,.32,.08],index:[.28,.68,.58],middle:[.92,.88,.8],ring:[.92,.88,.8],pinky:[.92,.86,.78],wrist:{x:.15,y:0,z:0}},motion:'nod',motionHand:'both',sym:false},
+  'school':{D:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:-.1,y:0,z:0}},ND:{thumb:[.08,.04,0],index:[0,0,0],middle:[0,0,0],ring:[0,0,0],pinky:[0,0,0],wrist:{x:.18,y:0,z:0}},motion:'outward',motionHand:'both',sym:true},
+};
+const SYNS={
+  'hi':'hello','hey':'hello','howdy':'hello','yep':'yes','yeah':'yes','yup':'yes','sure':'yes','ok':'yes','okay':'yes',
+  'nope':'no','nah':'no','naw':'no','ty':'thank_you','thankyou':'thank_you','cheers':'thank_you',
+  'pls':'please','plz':'please','luv':'love','iloveyou':'love','assist':'help','aid':'help',
+  'h2o':'water','drink':'water','apologize':'sorry','apologies':'sorry','pardon':'sorry',
+  'fine':'good','great':'good','food':'eat','hungry':'eat','halt':'stop','freeze':'stop',
+  'leave':'go','exit':'go','arrive':'come','approach':'come','im':'i','me':'i','us':'we',
+  'study':'learn','practice':'learn','job':'work','labor':'work','house':'home','place':'home',
+  'pal':'friend','buddy':'friend',
+};
+function lookupSign(word){
+  const w=word.toLowerCase().replace(/[^a-z0-9_]/g,'');
+  if(ASL[w])return{...ASL[w],word:w,type:'sign'};
+  const syn=SYNS[w];if(syn&&ASL[syn])return{...ASL[syn],word:syn,type:'sign'};
+  if(w.length===1&&ASL[w.toUpperCase()])return{...ASL[w.toUpperCase()],word:w.toUpperCase(),type:'sign'};
+  if(ST.fingerspell){const letters=w.toUpperCase().split('').filter(l=>ASL[l]);if(letters.length)return{type:'fs',letters,word:w};}
+  return null;
+}
+ 
+// ══════════════════════════════════════════
+// SIGN PERFORMER
+// ══════════════════════════════════════════
+function performSign(sd,word,onDone){
+  if(!sd){if(onDone)onDone();return;}
+  showSL(word,sd.type);flashHand(LH);if(sd.sym)flashHand(RH);burstStars();
+  setStatus('signing','Signing: '+word);
+  if(sd.type==='fs'){
+    let i=0;
+    const step=()=>{
+      if(i>=sd.letters.length){applyPoseBoth(NEUTRAL,NEUTRAL,180,()=>{setStatus(ST.listening?'listening':'',ST.listening?'Listening':'Ready');if(onDone)onDone();});return;}
+      const ls=ASL[sd.letters[i++]];if(ls)applyPose(LH,ls,255);
+      setTimeout(step,Math.round(340/ST.speed));
+    };step();return;
+  }
+  const poseD=sd.D||sd,poseND=sd.ND||NEUTRAL,holdMs=350;
+  applyPoseBoth(poseD,poseND,holdMs,null);
+  if(sd.motion){const mt=sd.motionHand||'D';if(mt==='D'||mt==='both')doMotion(LH,sd.motion,1.0);if(mt==='ND'||mt==='both')doMotion(RH,sd.motion,1.0);}
+  const totalMs=Math.round((holdMs+320)/ST.speed);
+  setTimeout(()=>{applyPoseBoth(NEUTRAL,NEUTRAL,180,()=>{setStatus(ST.listening?'listening':'',ST.listening?'Listening':'Ready');if(onDone)onDone();});},totalMs);
+}
+function replaySign(word){const s=lookupSign(word);if(s&&!ST.signing){ST.signing=true;performSign(s,word,()=>{ST.signing=false;});}}
+function processQueue(){
+  if(ST.queue.length>0&&!ST.signing){
+    ST.signing=true;const w=ST.queue.shift();const s=lookupSign(w);
+    if(s){ST.lastSign={s,w};const idx=ST.capWords.indexOf(w);if(idx!==-1)activateCap(idx);
+      performSign(s,w,()=>{ST.signing=false;if(ST.loop&&ST.queue.length===0&&ST.lastSign)ST.queue.push(ST.lastSign.w);});
+    }else{ST.signing=false;}
+  }
+}
+ 
+// ══════════════════════════════════════════
+// ANIMATION LOOP
+// ══════════════════════════════════════════
+function animLoop(){
+  const t=clock.getElapsedTime();
+  if(!ST.signing&&!INTRO.pointing){
+    [LH,RH].forEach((h,hi)=>{
+      if(!h||!h.group.visible)return;
+      const breath=Math.sin(t*1.8+hi*.8)*.055;
+      ['index','middle','ring','pinky'].forEach((fn,fi)=>{
+        const chain=h.bones[fn];if(!chain||!chain[0])return;
+        chain[0].rotation.x=-(0.05+Math.max(0,breath+fi*.012));
+      });
+      h.group.rotation.y=Math.sin(t*.38+hi*1.2)*.055;
+      h.group.rotation.z=Math.sin(t*.28+hi*.9)*.02;
+      const ty=Math.sin(t*.82+hi*.6)*.04;
+      h.group.position.y+=(ty-1.0-h.group.position.y)*.038;
+    });
+  }
+  if(headGrp&&headGrp.visible){
+    if(INTRO.active){
+      headGrp.rotation.y+=(INTRO.headTarget.y-headGrp.rotation.y)*INTRO.headLookSpeed;
+      headGrp.rotation.x+=(INTRO.headTarget.x-headGrp.rotation.x)*INTRO.headLookSpeed;
+    }else{
+      // If face tracking active, mirror head rotation from face data
+      if(ST.mirrorExpressions&&CAM.active&&headGrp){
+        headGrp.rotation.y+=(FACE.eyeTargetX*-0.22-headGrp.rotation.y)*0.06;
+        headGrp.rotation.x+=(FACE.eyeTargetY*0.14-headGrp.rotation.x)*0.06;
+      }else{
+        headGrp.rotation.y+=(Math.sin(t*.22)*.04-headGrp.rotation.y)*0.04;
+        headGrp.rotation.x+=(Math.sin(t*.18+.5)*.02-headGrp.rotation.x)*0.04;
+      }
+    }
+  }
+  updateAvatarFace();
+  if(stars){stars.rotation.y+=.00007;stars.rotation.x+=.00003;}
+  renderer.render(scene,camera);
+  if(!INTRO.active)processQueue();
+}
+ 
+// ══════════════════════════════════════════
+// FACE TRACKING — MediaPipe FaceMesh
+// ══════════════════════════════════════════
+const CAM={active:false,stream:null,faceMesh:null,mpCamera:null};
+const EMOTION_MAP={
+  'happy':   {emoji:'😄',color:'#f7c36a'},
+  'surprised':{emoji:'😮',color:'#4facfe'},
+  'blink':   {emoji:'😉',color:'#00e5c0'},
+  'neutral': {emoji:'😐',color:'#6a7490'},
+  'talking': {emoji:'🗣️',color:'#00e5c0'},
+  'thinking':{emoji:'🤔',color:'#bb86fc'},
+};
+let lastEmotion='neutral';
+ 
+// Face landmark indices (MediaPipe 468-point model)
+const LM={
+  // Left eye
+  LEye:{top:159,bot:145,inner:133,outer:33,brow:70},
+  // Right eye  
+  REye:{top:386,bot:374,inner:362,outer:263,brow:300},
+  // Mouth
+  Mouth:{topMid:13,botMid:14,leftCorner:61,rightCorner:291,
+         topInner:82,botInner:87,topOuter:0,botOuter:17},
+  // Nose
+  Nose:{tip:1,bridge:168},
+  // Face bounds
+  FaceTop:10,FaceBot:152,FaceLeft:234,FaceRight:454,
+};
+ 
+function dist2(a,b){return Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2);}
+ 
+function analyzeLandmarks(lms){
+  // Helper to get landmark as {x,y,z}
+  const lm=i=>({x:lms[i].x,y:lms[i].y,z:lms[i].z});
+ 
+  // ── EYE ASPECT RATIO (EAR) for blink ──
+  // EAR = (top-bot) / (2 * inner-outer)
+  const le=LM.LEye,re=LM.REye;
+  const earL=dist2(lm(le.top),lm(le.bot))/(2*dist2(lm(le.inner),lm(le.outer))+0.001);
+  const earR=dist2(lm(re.top),lm(re.bot))/(2*dist2(lm(re.inner),lm(re.outer))+0.001);
+  // EAR open ~0.22-0.35, closed ~0.05-0.12
+  // Normalize: 0=closed, 1=fully open
+  const earLn=Math.max(0,Math.min(1,(earL-0.05)/0.28));
+  const earRn=Math.max(0,Math.min(1,(earR-0.05)/0.28));
+  FACE.leftBlink  = 1-earLn;  // high = closed
+  FACE.rightBlink = 1-earRn;
+ 
+  // ── MOUTH OPEN ──
+  const mo=LM.Mouth;
+  const mouthH=dist2(lm(mo.topMid),lm(mo.botMid));
+  const mouthW=dist2(lm(mo.leftCorner),lm(mo.rightCorner));
+  const mouthRatio=mouthH/(mouthW+0.001);
+  // ratio ~0.0 closed, ~0.35+ wide open
+  FACE.mouthOpen=Math.max(0,Math.min(1,mouthRatio/0.28));
+ 
+  // ── SMILE ──
+  // Smile = mouth corner Y is higher than mouth center Y
+  const lc=lm(mo.leftCorner),rc=lm(mo.rightCorner);
+  const topMid=lm(mo.topMid),botMid=lm(mo.botMid);
+  const mouthCenterY=(topMid.y+botMid.y)/2;
+  const cornerLift=mouthCenterY-(lc.y+rc.y)/2; // positive = corners above center = smile
+  // Also use mouth width ratio to face width
+  const faceW=dist2(lm(LM.FaceLeft),lm(LM.FaceRight));
+  const smileWidth=mouthW/faceW;
+  const smileScore=cornerLift/0.025 + (smileWidth-0.42)/0.12;
+  FACE.smile=Math.max(0,Math.min(1,smileScore*0.6));
+ 
+  // ── BROW RAISE ──
+  // Distance from brow to eye top, normalized by face height
+  const faceH=dist2(lm(LM.FaceTop),lm(LM.FaceBot));
+  const browDistL=dist2(lm(le.brow),lm(le.top))/faceH;
+  const browDistR=dist2(lm(re.brow),lm(re.top))/faceH;
+  const browAvg=(browDistL+browDistR)/2;
+  // Normal ~0.06, raised ~0.10+
+  FACE.browRaise=Math.max(0,Math.min(1,(browAvg-0.055)/0.06));
+ 
+  // ── EYE GAZE (head rotation proxy from nose-eye geometry) ──
+  const nose=lm(LM.Nose.tip);
+  FACE.eyeTargetX=(nose.x-0.5)*2.5; // -1 to 1, positive = right
+  FACE.eyeTargetY=(nose.y-0.45)*2.0;
+ 
+  // ── EMOTION CLASSIFICATION ──
+  let emotion='neutral';
+  const avgBlink=(FACE.leftBlink+FACE.rightBlink)/2;
+  if(FACE.smile>0.40)emotion='happy';
+  else if(FACE.mouthOpen>0.52&&FACE.browRaise>0.45)emotion='surprised';
+  else if(avgBlink>0.72)emotion='blink';
+  else if(FACE.mouthOpen>0.30)emotion='talking';
+  else if(FACE.browRaise>0.45)emotion='thinking';
+  else emotion='neutral';
+  if(emotion!==lastEmotion){
+    lastEmotion=emotion;
+    updateEmotionBadge(emotion);
+  }
+}
+ 
+function updateEmotionBadge(emotion){
+  const data=EMOTION_MAP[emotion]||EMOTION_MAP.neutral;
+  $('emotion-badge').style.borderColor=data.color+'44';
+  $('emotion-badge').style.color=data.color;
+  $('emotion-badge').querySelector('.emojo').textContent=data.emoji;
+  $('emotion-txt').textContent=emotion;
+}
+ 
+// Draw landmarks overlay on pip canvas
+function drawLandmarks(lms,W,H){
+  const c=$('cam-canvas'),ctx=c.getContext('2d');
+  c.width=W;c.height=H;
+  ctx.clearRect(0,0,W,H);
+  // Draw key face oval
+  ctx.strokeStyle='rgba(0,229,192,0.35)';ctx.lineWidth=1;
+  ctx.beginPath();
+  // Face outline points (simplified)
+  const outline=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+  outline.forEach((i,idx)=>{
+    const p=lms[i];if(!p)return;
+    const x=(1-p.x)*W,y=p.y*H; // mirror because video is mirrored
+    if(idx===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.closePath();ctx.stroke();
+  // Draw eye dots
+  [[LM.LEye.top,LM.LEye.bot,LM.LEye.inner,LM.LEye.outer],
+   [LM.REye.top,LM.REye.bot,LM.REye.inner,LM.REye.outer]].forEach(eyes=>{
+    eyes.forEach(i=>{
+      const p=lms[i];if(!p)return;
+      ctx.fillStyle='rgba(0,229,192,0.7)';ctx.beginPath();
+      ctx.arc((1-p.x)*W,p.y*H,1.2,0,Math.PI*2);ctx.fill();
+    });
+  });
+  // Mouth dots
+  [LM.Mouth.topMid,LM.Mouth.botMid,LM.Mouth.leftCorner,LM.Mouth.rightCorner].forEach(i=>{
+    const p=lms[i];if(!p)return;
+    ctx.fillStyle='rgba(247,195,106,0.8)';ctx.beginPath();
+    ctx.arc((1-p.x)*W,p.y*H,1.5,0,Math.PI*2);ctx.fill();
+  });
+}
+
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    const existing=document.querySelector('script[src="'+src+'"]');
+    if(existing){resolve();return;}
+    const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';
+    s.onload=resolve;s.onerror=reject;document.head.appendChild(s);
+  });
+}
+
+async function startCamera(){
+  if(CAM.active)return;
+  try{
+    if(!window.FaceMesh){
+      try{
+        await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js');
+        await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js');
+      }catch(e){console.warn('MediaPipe failed to load, using fallback',e);}
+    }
+    const _vid=document.getElementById('cam-video');
+    CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:320},height:{ideal:240},facingMode:'user'},audio:false});
+    _vid.srcObject=CAM.stream;await _vid.play();
+    document.getElementById('cam-pip').classList.add('show');
+    document.getElementById('cam-toggle').classList.add('active');
+    CAM.active=true;
+    if(window.FaceMesh){
+      CAM.faceMesh=new FaceMesh({locateFile:file=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+      CAM.faceMesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+      CAM.faceMesh.onResults(results=>{
+        if(results.multiFaceLandmarks&&results.multiFaceLandmarks.length>0){
+          const lms=results.multiFaceLandmarks[0];
+          analyzeLandmarks(lms);
+          drawLandmarks(lms,_vid.videoWidth||148,_vid.videoHeight||110);
+        }else{
+          FACE.smile=0;FACE.mouthOpen=0;FACE.leftBlink=0;FACE.rightBlink=0;FACE.browRaise=0;
+          updateEmotionBadge('neutral');
+        }
+      });
+      if(window.Camera){
+        CAM.mpCamera=new Camera(_vid,{
+          onFrame:async()=>{if(CAM.faceMesh&&CAM.active)await CAM.faceMesh.send({image:_vid});},
+          width:320,height:240
+        });
+        CAM.mpCamera.start();
+      }else{
+        (function sendFrame(){
+          if(!CAM.active)return;
+          if(CAM.faceMesh&&_vid.readyState>=2)CAM.faceMesh.send({image:_vid});
+          requestAnimationFrame(sendFrame);
+        })();
+      }
+    }else{
+      startFallbackDetection();
+    }
+    makePipDraggable();
+    if(window.showCamControls)window.showCamControls(true);
+  }catch(err){
+    console.warn('Camera error:',err);
+    document.getElementById('cam-toggle').classList.remove('active');
+    CAM.active=false;
+    alert('Camera access was denied or unavailable.');
+  }
+}
+ 
+// ── FALLBACK: brightness-based mouth detection when MediaPipe unavailable ──
+function startFallbackDetection(){
+  const vid=$('cam-video'),offCanvas=document.createElement('canvas');
+  offCanvas.width=80;offCanvas.height=60;
+  const offCtx=offCanvas.getContext('2d');
+  let blinkTimer=0;
+  function detect(){
+    if(!CAM.active)return;
+    requestAnimationFrame(detect);
+    if(vid.readyState<2)return;
+    offCtx.drawImage(vid,0,0,80,60);
+    // Sample mouth region (lower 30% of face center)
+    const mData=offCtx.getImageData(28,36,24,18).data;
+    let mBright=0;for(let i=0;i<mData.length;i+=4)mBright+=(mData[i]+mData[i+1]+mData[i+2])/3;
+    mBright/=(mData.length/4);
+    // Sample eye region
+    const eData=offCtx.getImageData(10,18,60,14).data;
+    let eBright=0;for(let i=0;i<eData.length;i+=4)eBright+=(eData[i]+eData[i+1]+eData[i+2])/3;
+    eBright/=(eData.length/4);
+    // Very rough heuristics
+    FACE.mouthOpen=Math.max(0,Math.min(1,(mBright-40)/60));
+    blinkTimer++;
+    if(blinkTimer%180<6){FACE.leftBlink=1;FACE.rightBlink=1;}
+    else{FACE.leftBlink=0;FACE.rightBlink=0;}
+    if(FACE.mouthOpen>0.35)updateEmotionBadge('talking');
+    else updateEmotionBadge('neutral');
+  }detect();
+}
+ 
+function stopCamera(){
+  CAM.active=false;
+  if(CAM.mpCamera){try{CAM.mpCamera.stop();}catch(e){}}CAM.mpCamera=null;
+  if(CAM.faceMesh){try{CAM.faceMesh.close();}catch(e){}}CAM.faceMesh=null;
+  if(CAM.stream){CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;}
+  $('cam-pip').classList.remove('show');
+  $('cam-toggle').classList.remove('active');
+  // Reset face state
+  FACE.smile=0;FACE.mouthOpen=0;FACE.leftBlink=0;FACE.rightBlink=0;FACE.browRaise=0;
+  updateEmotionBadge('neutral');
+}
+ 
+document.getElementById('cam-toggle').addEventListener('click',()=>{
+  if(CAM.active){stopCamera();if(window.showCamControls)window.showCamControls(false);}
+  else startCamera();
+});
+ 
+// -- PiP DRAGGABLE --
+function makePipDraggable(){
+  const pip=document.getElementById('cam-pip');
+  let dragging=false,startX=0,startY=0,startL=0,startT=0;
+  function getPos(){const r=pip.getBoundingClientRect();return {left:r.left,top:r.top};}
+  function applyPos(l,t){
+    const maxL=window.innerWidth-pip.offsetWidth;
+    const maxT=window.innerHeight-pip.offsetHeight;
+    pip.style.left=Math.max(0,Math.min(maxL,l))+'px';
+    pip.style.top=Math.max(0,Math.min(maxT,t))+'px';
+    pip.style.bottom='auto';pip.style.right='auto';
+    if(window.syncPosSlidersFromPip)window.syncPosSlidersFromPip();
+  }
+  pip.addEventListener('mousedown',e=>{
+    dragging=true;startX=e.clientX;startY=e.clientY;
+    const p=getPos();startL=p.left;startT=p.top;
+    pip.style.cursor='grabbing';e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!dragging)return;
+    applyPos(startL+(e.clientX-startX),startT+(e.clientY-startY));
+  });
+  document.addEventListener('mouseup',()=>{dragging=false;pip.style.cursor='grab';});
+  pip.addEventListener('touchstart',e=>{
+    dragging=true;const t=e.touches[0];
+    startX=t.clientX;startY=t.clientY;
+    const p=getPos();startL=p.left;startT=p.top;e.preventDefault();
+  },{passive:false});
+  document.addEventListener('touchmove',e=>{
+    if(!dragging)return;const t=e.touches[0];
+    applyPos(startL+(t.clientX-startX),startT+(t.clientY-startY));
+  });
+  document.addEventListener('touchend',()=>{dragging=false;});
+}
+
+// -- CAMERA SIDEBAR CONTROLS --
+function initCamControls(){
+  const pip=document.getElementById('cam-pip');
+  const card=document.getElementById('cam-ctrl-card');
+  const wSl=document.getElementById('cam-w-sl');
+  const hSl=document.getElementById('cam-h-sl');
+  const xSl=document.getElementById('cam-x-sl');
+  const ySl=document.getElementById('cam-y-sl');
+  const wVal=document.getElementById('cam-w-val');
+  const hVal=document.getElementById('cam-h-val');
+  const xVal=document.getElementById('cam-x-val');
+  const yVal=document.getElementById('cam-y-val');
+
+  function updateMaxes(){
+    xSl.max=Math.max(0,window.innerWidth-80);
+    ySl.max=Math.max(0,window.innerHeight-60);
+  }
+  updateMaxes();
+  window.addEventListener('resize',updateMaxes);
+
+  function applySize(w,h){
+    pip.style.width=w+'px';pip.style.height=h+'px';
+    wVal.textContent=w;hVal.textContent=h;
+    wSl.value=w;hSl.value=h;
+  }
+  function applyPos(l,t){
+    const maxL=window.innerWidth-pip.offsetWidth;
+    const maxT=window.innerHeight-pip.offsetHeight;
+    const cl=Math.max(0,Math.min(maxL,l));
+    const ct=Math.max(0,Math.min(maxT,t));
+    pip.style.left=cl+'px';pip.style.top=ct+'px';
+    pip.style.bottom='auto';pip.style.right='auto';
+    xVal.textContent=Math.round(cl);yVal.textContent=Math.round(ct);
+    xSl.value=Math.round(cl);ySl.value=Math.round(ct);
+  }
+
+  window.syncPosSlidersFromPip=function(){
+    if(!card||card.style.display==='none')return;
+    const r=pip.getBoundingClientRect();
+    xSl.value=Math.round(r.left);ySl.value=Math.round(r.top);
+    xVal.textContent=Math.round(r.left);yVal.textContent=Math.round(r.top);
+  };
+
+  wSl.addEventListener('input',()=>applySize(parseInt(wSl.value),parseInt(hSl.value)));
+  hSl.addEventListener('input',()=>applySize(parseInt(wSl.value),parseInt(hSl.value)));
+  xSl.addEventListener('input',()=>applyPos(parseInt(xSl.value),parseInt(ySl.value)));
+  ySl.addEventListener('input',()=>applyPos(parseInt(xSl.value),parseInt(ySl.value)));
+
+  window.showCamControls=function(on){
+    card.style.display=on?'block':'none';
+    if(on){
+      const r=pip.getBoundingClientRect();
+      applySize(Math.round(r.width),Math.round(r.height));
+      applyPos(Math.round(r.left),Math.round(r.top));
+    }
+  };
+}
+ 
+// ══════════════════════════════════════════
+// SPEECH RECOGNITION
+// ══════════════════════════════════════════
+let rec=null;
+const MIC={IDLE:0,STARTING:1,RUNNING:2,STOPPING:3};
+let micSt=MIC.IDLE,rTmr=null,lastF='';
+function initSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return;
+  rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=ST.inputLang;rec.maxAlternatives=1;
+  rec.onstart=()=>{micSt=MIC.RUNNING;$('merr').classList.remove('show');};
+  rec.onresult=e=>{
+    let interim='',final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)final+=e.results[i][0].transcript+' ';else interim+=e.results[i][0].transcript;
+    }
+    if(interim)$('intcap').textContent=interim;
+    if(!final)return;final=final.trim();if(final===lastF)return;lastF=final;$('intcap').textContent='';
+    const words=final.toLowerCase().split(/\s+/).filter(Boolean);
+    const tags=words.map(w=>{const s=lookupSign(w);return(!s||s.type==='fs')?{word:w.toUpperCase(),type:'fs'}:{word:w,type:'sign'};});
+    while(ST.queue.length+words.length>24)ST.queue.shift();
+    words.forEach(w=>ST.queue.push(w));setCap(words);addBubble(final,tags);showWave(false);
+  };
+  rec.onspeechstart=()=>showWave(true);rec.onspeechend=()=>showWave(false);
+  rec.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='denied'){
+      micSt=MIC.IDLE;clearTimeout(rTmr);$('merr').classList.add('show');
+      ST.listening=false;setMicUI(false);setStatus('error','Mic blocked');showWave(false);return;
+    }
+    micSt=MIC.IDLE;if(ST.listening&&e.error!=='aborted'){clearTimeout(rTmr);rTmr=setTimeout(()=>{if(ST.listening&&micSt===MIC.IDLE)startRec();},300);}
+  };
+  rec.onend=()=>{
+    if(micSt===MIC.STOPPING){micSt=MIC.IDLE;return;}
+    micSt=MIC.IDLE;if(ST.listening){clearTimeout(rTmr);rTmr=setTimeout(()=>{if(ST.listening&&micSt===MIC.IDLE)startRec();},200);}
+  };
+}
+function startRec(){if(!rec||micSt!==MIC.IDLE)return;rec.lang=ST.inputLang;micSt=MIC.STARTING;try{rec.start();}catch(err){micSt=MIC.IDLE;if(err.name==='InvalidStateError'){micSt=MIC.RUNNING;return;}rTmr=setTimeout(()=>{if(ST.listening&&micSt===MIC.IDLE)startRec();},500);}}
+function stopRec(){clearTimeout(rTmr);if(!rec)return;if(micSt===MIC.STARTING||micSt===MIC.RUNNING){micSt=MIC.STOPPING;try{rec.stop();}catch(e){micSt=MIC.IDLE;}}else{micSt=MIC.IDLE;}}
+function toggleMic(){clickSnd();if(!rec)return;if(ST.listening){ST.listening=false;stopRec();setMicUI(false);showWave(false);}else{ST.listening=true;lastF='';setMicUI(true);startRec();}}
+let actx=null;
+function clickSnd(){try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=510;o.type='sine';g.gain.setValueAtTime(.04,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.065);o.start(actx.currentTime);o.stop(actx.currentTime+.065);}catch(e){}}
+$('mico').addEventListener('click',toggleMic);
+$('mico').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')toggleMic();});
+$('mallw').addEventListener('click',toggleMic);
+ 
+// ══════════════════════════════════════════
+// SPLASH / BOOT
+// ══════════════════════════════════════════
+function runSplash(cb){
+  const chars=document.querySelectorAll('.sl'),tag=document.querySelector('.spl-sub');
+  const bar=$('sbar'),dots=$('sdots'),splash=$('splash'),app=$('app');
+  app.style.display='flex';
+  chars.forEach((c,i)=>setTimeout(()=>gsap.to(c,{opacity:1,y:0,duration:.38,ease:'back.out(1.7)'}),i*44));
+  setTimeout(()=>{gsap.to(tag,{opacity:1,duration:.45});gsap.to(dots,{opacity:1,duration:.28});},380);
+  const steps=[{d:180,t:36,dur:380},{d:580,t:70,dur:300},{d:910,t:89,dur:230},{d:1180,t:100,dur:170}];
+  steps.forEach(s=>setTimeout(()=>gsap.to(bar,{width:s.t+'%',duration:s.dur/1000,ease:'power2.inOut'}),s.d));
+  setTimeout(()=>{
+    gsap.to(splash,{opacity:0,duration:.48,ease:'power2.inOut',onComplete:()=>splash.style.display='none'});
+    gsap.to(app,{opacity:1,duration:.42});setTimeout(cb,180);
+  },1450);
+}
+window.addEventListener('DOMContentLoaded',()=>{
+  initScene();initSpeech();initCamControls();
+  runSplash(()=>animHandsIn());
+});
+</script>
+</body>
+</html>
+ 
